@@ -237,7 +237,7 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
       {done && (
         <ResultBlock
           game="mosaic"
-          verdict={g.status === "won" ? "Got it. You overcame the babboon juice. Good job." : "Missed it"}
+          verdict={g.status === "won" ? "Got it. You overcame the baboon juice. Good job." : "Missed it"}
           stats={[
             `№${dailyNumber(g.date, MOSAIC_LAUNCH)}`,
             DIFFICULTY[g.aids.tier - 1],
