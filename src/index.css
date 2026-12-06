@@ -2758,7 +2758,11 @@ a.announce-go { text-decoration: none; }
 }
 .mosaic-shot.is-loading { aspect-ratio: 4 / 3; opacity: .5; }
 .mosaic-shot-img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.mosaic-shot-grid { display: grid; gap: 0; }
+.mosaic-shot-grid {
+  display: grid; gap: 0;
+  /* iOS Safari's long-press callout, the counterpart of the contextmenu cancel in the component. */
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
 /* Each tile paints one cell of the same image. A hairline overlap kills the sub-pixel seams
    that show as a grid of light lines when the stage width is not a multiple of n. */
 .mosaic-shot-grid > span { background-repeat: no-repeat; outline: .5px solid transparent; }

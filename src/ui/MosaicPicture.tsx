@@ -107,6 +107,10 @@ export function MosaicPicture({ src, fallback, mechanic, step, revealed, alt, on
       style={{ ...box, gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)` }}
       role="img"
       aria-label={alt}
+      // Every tile carries the whole photograph as its background, and a long press on Android
+      // Chrome offers to preview that image: the answer, unscrambled. Cancelling the menu here
+      // stops that; the revealed photo above keeps its menu so it can still be saved.
+      onContextMenu={(e) => e.preventDefault()}
     >
       {order.map((from, i) => (
         <span
