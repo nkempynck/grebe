@@ -314,8 +314,8 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
                       answer recorded only in Asia is neither a hit nor a miss, it is half
                       right, and the cell shows which half. One column carries up to six bits
                       that way; six yes/no columns would carry the same and double the width. */}
-                  <td className="mosaic-geo">{renderGeo(row.node.sciName, answer?.sciName, "continent")}</td>
-                  <td className="mosaic-geo">{renderGeo(row.node.sciName, answer?.sciName, "realm")}</td>
+                  <td className="mosaic-geo">{renderGeo(row.node.ottName ?? row.node.sciName, answer && (answer.ottName ?? answer.sciName), "continent")}</td>
+                  <td className="mosaic-geo">{renderGeo(row.node.ottName ?? row.node.sciName, answer && (answer.ottName ?? answer.sciName), "realm")}</td>
                   {row.cells.map((c) => (
                     <td
                       key={c.characterId}

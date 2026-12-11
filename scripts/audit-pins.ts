@@ -21,8 +21,7 @@ import augment from "../src/data/taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, DAILY_EPOCH, type TaxonNode, type Tree } from "../src/core";
 import { kinshipBand, kinshipPairSeparation } from "../src/core/grid";
-import { CLADE_COMMON } from "../src/data/cladeNames";
-import { SPECIES_COMMON } from "../src/data/speciesCommon";
+import { correctNodes } from "../src/data/corrections";
 import { avoidMapFrom, decodePuzzle, puzzleVersion } from "../src/data/pinnedPuzzles";
 import { MOSAIC_ANTI_REPEAT_WINDOW, mosaicMinViews } from "../src/core/mosaic";
 
@@ -40,10 +39,7 @@ const from = process.argv[2] ?? DAILY_EPOCH;
 const until = process.argv[3] ?? (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() + 365); return d.toISOString().slice(0, 10); })();
 
 const withCommon = (nodes: TaxonNode[]): Tree =>
-  buildTree(nodes.map((n) => {
-    const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
-    return fixed ? { ...n, common: fixed } : n;
-  }));
+  buildTree(correctNodes(nodes));
 const tree = withCommon(richNodes((taxonomy as { nodes: TaxonNode[] }).nodes, augment as AugmentDoc<TaxonNode>));
 const label = (id: string) => tree.byId.get(id)?.common || tree.byId.get(id)?.sciName || id;
 const isAncestor = (a: string, b: string): boolean => {

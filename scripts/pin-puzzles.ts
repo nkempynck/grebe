@@ -25,8 +25,7 @@ import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, DAILY_EPOCH, type TaxonNode, type Tree } from "../src/core";
-import { CLADE_COMMON } from "../src/data/cladeNames";
-import { SPECIES_COMMON } from "../src/data/speciesCommon";
+import { correctNodes } from "../src/data/corrections";
 import {
   avoidMapFrom, computePuzzle, decodePuzzle, encodePuzzle, puzzleVersion,
   type Game, type PinnedRow,
@@ -83,20 +82,11 @@ async function main() {
     process.exit(1);
   }
 
-  // Mirror loadTaxonomy: apply the CLADE_COMMON correction layer so the trees here
-  // match the app exactly (a clade's common name flips containers()' "named" theme
-  // preference, so skipping it would generate DIFFERENT Kinship/Branches boards than
-  // players see). Synonyms are irrelevant to generation, so we skip them.
-  // Must stay identical to build() in src/data/loadTaxonomy.ts, SPECIES_COMMON included:
-  // a species' common name decides whether it is a usable tile or Latin-pool filler, so
-  // dropping that layer here pins boards the app would never generate.
-  const withCommon = (nodes: TaxonNode[]): Tree =>
-    buildTree(
-      nodes.map((n) => {
-        const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
-        return fixed ? { ...n, common: fixed } : n;
-      })
-    );
+  // The same correction layer the app applies on load (src/data/corrections.ts: curated common
+  // names, eBird/Clements bird names), so the trees here generate exactly the boards players
+  // see. A clade's common name flips containers()' "named" theme preference, and a species'
+  // common name decides whether it is a usable tile. Synonyms do not affect generation.
+  const withCommon = (nodes: TaxonNode[]): Tree => buildTree(correctNodes(nodes));
   const baseNodes = (taxonomy as { nodes: TaxonNode[] }).nodes;
   const tree = withCommon(baseNodes);                                   // Lineage: curated in-set
   const richTree = withCommon(richNodes(baseNodes, augment as AugmentDoc<TaxonNode>)); // Kinship/Branches

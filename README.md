@@ -214,6 +214,10 @@ to the game comes from how many people read about it, not how often it's recorde
   [eBird/Clements Checklist](https://www.birds.cornell.edu/clementschecklist/) for birds or the
   [Catalogue of Life](https://www.catalogueoflife.org), only when the species under the clade are
   exactly that taxon's members.
+- **Bird names and groups** follow the eBird/Clements Checklist. Where it uses a newer scientific
+  name than Open Tree (Accipiter badius is *Tachyspiza badia*), the game shows the Clements name;
+  the data files keep Open Tree's, and `src/data/clementsNames.json` lists the renames. Where Open
+  Tree splits a Clements genus or family, its members are grouped together.
 - **[GBIF](https://www.gbif.org)** supplies only a stable per-species identifier. It's load-bearing
   (Open Tree reuses some ids for both a clade and a tip, so keying species by their own GBIF id
   keeps them from colliding with clade nodes), but it no longer drives selection or names.

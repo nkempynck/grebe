@@ -99,7 +99,7 @@ export function applyChecklistNames({ snapshot, field, inScope, provenance, dry 
   for (const n of all) {
     if (!isUnnamed(n)) continue;
     const L = under(n.id);
-    if (L.length < 2 || !L.every((id) => scoped.has(id))) continue;
+    if (!L.length || !L.every((id) => scoped.has(id))) continue;
     const lists = L.map((id) => exact.get(id));
     if (lists.some((l) => !l)) continue;
     // Taxa every species shares, most specific first.

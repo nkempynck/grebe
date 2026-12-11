@@ -3,8 +3,7 @@ import { normalizeName } from "../core/resolve";
 import type { TaxonNode, Tree } from "../core/types";
 import taxonomy from "./taxonomy.json";
 import { richNodes, type AugmentDoc } from "./richTree";
-import { CLADE_COMMON } from "./cladeNames";
-import { SPECIES_COMMON } from "./speciesCommon";
+import { correctNodes } from "./corrections";
 import { SYNONYMS } from "./synonyms";
 
 /**
@@ -57,17 +56,20 @@ async function build(rawNodes: TaxonNode[]): Promise<Tree> {
   // as well, which for SPECIES matters more than it looks: species-level fixes otherwise
   // live in scripts/common-name-overrides.mjs, which only build-names.mjs reads, and
   // build-augment.mjs does not — so an augment species had no correction route at all.
-  const nodes = rawNodes.map((n) => {
-    const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
-    return fixed ? { ...n, common: fixed } : n;
-  });
+  // Birds also take their eBird/Clements name here: see corrections.ts.
+  const nodes = correctNodes(rawNodes);
   const tree = buildTree(nodes);
 
   // Attach curated synonyms: resolve each alternate name to a node via its
   // scientific name. Entries whose target isn't in this snapshot are dropped.
   const bySci = new Map<string, string>();
-  for (const n of tree.byId.values()) bySci.set(normalizeName(n.sciName), n.id);
+  for (const n of tree.byId.values()) {
+    bySci.set(normalizeName(n.sciName), n.id);
+    if (n.ottName) bySci.set(normalizeName(n.ottName), n.id);
+  }
   const synonyms = new Map<string, string>();
+  // A renamed bird is still found by the name it had: Accipiter badius finds Tachyspiza badia.
+  for (const n of tree.byId.values()) if (n.ottName) synonyms.set(normalizeName(n.ottName), n.id);
   for (const [alt, sci] of Object.entries(SYNONYMS)) {
     const id = bySci.get(normalizeName(sci));
     if (id) synonyms.set(normalizeName(alt), id);

@@ -27,8 +27,7 @@ import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, type TaxonNode, type Tree } from "../src/core";
-import { CLADE_COMMON } from "../src/data/cladeNames";
-import { SPECIES_COMMON } from "../src/data/speciesCommon";
+import { correctNodes } from "../src/data/corrections";
 import { computePuzzle, encodePuzzle, puzzleVersion, type Game } from "../src/data/pinnedPuzzles";
 
 const GAMES: Game[] = ["lineage", "kinship", "branches"];
@@ -71,12 +70,7 @@ async function main() {
 
   // Same correction layer as build() in loadTaxonomy — see pin-puzzles.ts.
   const withCommon = (nodes: TaxonNode[]): Tree =>
-    buildTree(
-      nodes.map((n) => {
-        const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
-        return fixed ? { ...n, common: fixed } : n;
-      })
-    );
+    buildTree(correctNodes(nodes));
   const baseNodes = (taxonomy as { nodes: TaxonNode[] }).nodes;
   const tree =
     game === "lineage"

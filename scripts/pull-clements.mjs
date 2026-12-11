@@ -14,7 +14,11 @@
 // cache is deleted.
 //
 // Writes scripts/clements-ranks.json (committed), the shape of mdd-ranks.json plus `accepted`
-// (our name -> Clements' accepted name, where they differ).
+// (our name -> Clements' accepted name, where they differ), and src/data/clementsNames.json: the
+// renames the app applies when it loads the tree (src/data/corrections.ts), so a bird shows its
+// eBird name while the data files and every build step keep the source name. A species Clements
+// lumps into another of ours, or two of ours sharing one Clements name, is not renamed.
+// Run it again after adding species: only names not seen before are looked up.
 //   node scripts/pull-clements.mjs
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -98,10 +102,23 @@ process.stderr.write("\n");
 // the Clements family that our other species of the same genus belong to.
 const familyOfGenus = new Map();
 for (const [sci, hit] of Object.entries(cache)) {
-  if (!hit) continue;
+  if (!hit || !names.includes(sci)) continue;
   const g = sci.split(" ")[0];
   const m = familyOfGenus.get(g) ?? familyOfGenus.set(g, new Map()).get(g);
   m.set(hit.family, (m.get(hit.family) ?? 0) + 1);
+}
+// A genus none of whose species matched (every Ixobrychus is Botaurus in Clements) takes its family
+// from the Open Tree taxonomy instead, so the epithet search below still has a family to stay in.
+const OTT = JSON.parse(readFileSync(resolve(ROOT, "scripts/ott-lineages.json"), "utf8"));
+const ottFamilyOf = (sci) => {
+  for (let t = OTT.taxa[OTT.species[sci]]; t; t = OTT.taxa[t[2]]) if (t[1] === "family") return t[0];
+  return null;
+};
+for (const sci of names) {
+  const g = sci.split(" ")[0];
+  if (familyOfGenus.has(g)) continue;
+  const f = ottFamilyOf(sci);
+  if (f) familyOfGenus.set(g, new Map([[f, 1]]));
 }
 const endings = [["us", "a"], ["us", "um"], ["a", "um"], ["is", "e"], ["er", "ra"], ["er", "rum"]];
 const variants = (e) => {
@@ -119,7 +136,8 @@ for (const sci of names) {
   if (!fams || !e) continue;
   const family = [...fams].sort((a, b) => b[1] - a[1])[0][0];
   const want = variants(e);
-  if (!(sci in cache2)) {
+  const key = `${sci}|${family}|hits`;
+  if (!(key in cache2)) {
     const hits = [];
     for (const v of want) {
       const s = await getJSON(`${API}/dataset/${DATASET}/nameusage/search?q=${encodeURIComponent(v)}&rank=SPECIES&limit=50`);
@@ -129,13 +147,48 @@ for (const sci of names) {
         if (r.usage?.status === "accepted" && want.has(name?.split(" ")[1]) && fam === family) hits.push(classify({ name }, r.classification));
       }
     }
-    const uniq = [...new Map(hits.filter(Boolean).map((h) => [h.accepted, h])).values()];
-    cache2[sci] = uniq.length === 1 ? uniq[0] : null;
+    cache2[key] = [...new Map(hits.filter(Boolean).map((h) => [h.accepted, h])).values()];
   }
-  if (cache2[sci]) { cache[sci] = cache2[sci]; byEpithet++; }
+  // Two candidates (Tachyspiza fasciata and Bonelli's eagle Aquila fasciata): keep those in a
+  // genus our other species of this genus already went to (Accipiter -> Tachyspiza, Astur).
+  let pick = cache2[key];
+  if (pick.length > 1) {
+    const went = new Set(names.filter((x) => x.split(" ")[0] === g && cache[x]).map((x) => cache[x].accepted.split(" ")[0]));
+    pick = pick.filter((h) => went.has(h.accepted.split(" ")[0]));
+  }
+  if (pick.length === 1) { cache[sci] = pick[0]; byEpithet++; }
 }
 writeFileSync(RAW2, JSON.stringify(cache2));
 console.log(`  ${byEpithet} more matched by epithet within the genus's Clements family`);
+
+// Third pass: spelling. Clements writes Pteroglossus beauharnaisii where Open Tree has
+// beauharnaesii. Among the accepted Clements species of the same genus, take the one epithet at
+// most two letters away, if exactly one is.
+const editDistance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+};
+const RAW3 = resolve(ROOT, "node_modules/.cache/clements-raw-genus.json");
+const cache3 = existsSync(RAW3) ? JSON.parse(readFileSync(RAW3, "utf8")) : {};
+let bySpelling = 0;
+for (const sci of names) {
+  if (cache[sci]) continue;
+  const [g, e] = sci.split(" ");
+  if (!e) continue;
+  if (!(g in cache3)) {
+    const s = await getJSON(`${API}/dataset/${DATASET}/nameusage/search?q=${encodeURIComponent(g)}&rank=SPECIES&limit=200`);
+    cache3[g] = (s?.result ?? [])
+      .filter((r) => r.usage?.status === "accepted" && r.usage?.name?.scientificName?.split(" ")[0] === g)
+      .map((r) => classify({ name: r.usage.name.scientificName }, r.classification)).filter(Boolean);
+  }
+  const near = cache3[g].filter((h) => editDistance(h.accepted.split(" ")[1], e) <= 2);
+  if (near.length === 1) { cache[sci] = near[0]; bySpelling++; }
+}
+writeFileSync(RAW3, JSON.stringify(cache3));
+console.log(`  ${bySpelling} more matched by spelling within the genus`);
 
 const taxa = [], taxonIdx = new Map(), species = {}, accepted = {};
 let matched = 0;
@@ -152,5 +205,16 @@ for (const sci of names) {
   if (hit.accepted !== sci) accepted[sci] = hit.accepted;
 }
 const label = `eBird/Clements ${meta?.version ?? "?"} (ChecklistBank dataset ${DATASET}, CC BY 4.0, Cornell Lab of Ornithology)`;
+
+// The renames the app applies. Not where Clements merges one of our species into another we
+// have (eastern osprey into osprey), nor where two of ours would end up with one name.
+const ours = new Set(names);
+const targets = new Map();
+for (const to of Object.values(accepted)) targets.set(to, (targets.get(to) ?? 0) + 1);
+const renames = Object.fromEntries(Object.entries(accepted)
+  .filter(([, to]) => !ours.has(to) && targets.get(to) === 1 && /^[A-Z][a-z]+ [a-z-]+$/.test(to))
+  .sort(([a], [b]) => (a < b ? -1 : 1)));
+writeFileSync(resolve(ROOT, "src/data/clementsNames.json"), JSON.stringify({ source: label, names: renames }, null, 1) + "\n");
+console.log(`  ${Object.keys(renames).length} renames -> src/data/clementsNames.json (${Object.keys(accepted).length - Object.keys(renames).length} merged or shared names left as they are)`);
 writeFileSync(resolve(ROOT, "scripts/clements-ranks.json"), JSON.stringify({ source: label, ranks: RANKS, taxa, species, accepted }));
 console.log(`✓ ${label}: ${matched} of ${names.length} matched (${Object.keys(accepted).length} under another accepted name), ${taxa.length} taxa -> scripts/clements-ranks.json`);

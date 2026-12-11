@@ -100,7 +100,7 @@ let noLineage = 0;
 for (const n of all) {
   if (!isUnnamed(n)) continue;
   const L = under(n.id);
-  if (L.length < 2) continue;
+  if (!L.length) continue; // a group of one is named too: Capra over the goat
   const lins = L.map((id) => linBySci.get(byId.get(id).sciName));
   if (lins.some((l) => !l)) { noLineage++; continue; }
   // Taxa containing every species under J, nearest first (order of the first lineage).

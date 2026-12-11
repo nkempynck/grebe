@@ -60,6 +60,7 @@ npm run name:base
 node scripts/patch-seprank-homonyms.mjs
 node scripts/patch-inverted-ranks.mjs --base
 node scripts/build-rich-tree.mjs
+npm run name:base && npm run name:base
 npm run name:rich && npm run name:rich
 for s in patch-photo-flags stamp-snapshot check-taxonomy-ranks; do node "scripts/$s.mjs"; done
 ```
@@ -134,8 +135,9 @@ species selection.
 
 `npm run build:taxonomy` runs these steps in order. Steps 8 and 10 each run the naming steps listed
 below the table, first on the base tree (`npm run name:base`), then on the rich tree
-(`npm run name:rich`). The rich-tree pass runs twice: a name one step removes from the rich tree
-can let an earlier step name the node, and a second pass leaves the result unchanged.
+(`npm run name:rich`). After step 9 both passes run twice: step 9 can regroup base birds, and a
+name one step removes or makes true can let an earlier step name the node. A second pass leaves
+the result unchanged.
 
 | # | Script | Queries | Function |
 |---|--------|---------|----------|
@@ -148,7 +150,7 @@ can let an earlier step name the node, and a second pass leaves the result uncha
 | 7 | `patch-extinct.mjs` | | Flags species listed in `extinct-taxa.json`. |
 | 8 | naming, base tree | | See below. |
 | 9 | `build-rich-tree.mjs` | | Builds the rich tree from the synthetic tree over every base and augment species. See E. |
-| 10 | naming, rich tree | | See below. |
+| 10 | naming, base tree then rich tree, each twice | | See below. |
 | 11 | `patch-photo-flags.mjs` | | Sets `photo` on species with a photograph in `speciesPhotos.json`. |
 | 12 | `stamp-snapshot.mjs` | | Records counts and the data date. |
 | 13 | `check-taxonomy-ranks.mjs` | Wikidata | Checks injected ranks. Reports only. |
@@ -179,7 +181,7 @@ its source.
 | `pull-ott-lineages.mjs` | `scripts/ott-lineages.json` | Open Tree Taxonomy |
 | `pull-mdd.mjs` | `scripts/mdd-ranks.json` | Mammal Diversity Database, at a pinned commit |
 | `pull-col.mjs` | `scripts/col-ranks.json` | Catalogue of Life, through ChecklistBank |
-| `pull-clements.mjs` | `scripts/clements-ranks.json` | eBird/Clements Checklist, through ChecklistBank (dataset 2013, CC BY 4.0, Cornell Lab of Ornithology) |
+| `pull-clements.mjs` | `scripts/clements-ranks.json`, `src/data/clementsNames.json` | eBird/Clements Checklist, through ChecklistBank (dataset 2013, CC BY 4.0, Cornell Lab of Ornithology) |
 | `pull-clade-names.mjs` | `scripts/clade-names.json` | Wikipedia and Wikidata. Requires the `WIKIMEDIA_CONTACT` environment variable. |
 | `pull-extinct.mjs` | `scripts/extinct-taxa.json` | Wikidata |
 | `pull-inat-photos.mjs` | `src/data/speciesPhotos.json` | iNaturalist |
@@ -206,10 +208,22 @@ Further rules:
 - Open Tree attaches a species without phylogenetic data at the level its taxonomy allows, which
   can be far above its genus. An augment species placed above a clade that holds most of its genus
   and nothing else is moved into that clade. Birds use their eBird/Clements genus, then family.
+- Birds follow Clements in both trees. Where the synthetic tree splits an eBird/Clements genus or
+  family, its largest part that holds nothing else stays in place and takes in the other members;
+  when that part is a single species, a new node (`clements-genus-…`, `clements-family-…`) holds
+  them all and the Clements naming step names it. Species of other groups that were inside the
+  old outline stay where they were. The base takes these changes over: it is the only time step 9
+  writes `taxonomy.json`. A bird with no Clements entry is ignored by this rule.
+- Bird species keep their source name in the data files, because every step looks species up by
+  it. `pull-clements.mjs` writes the eBird/Clements name of each renamed species to
+  `src/data/clementsNames.json` (not where Clements merges one of our species into another, or
+  gives two of ours one name), and `src/data/corrections.ts` applies it when a tree is loaded, in
+  the app and in the puzzle scripts alike, keeping the source name as `ottName`. After adding
+  species, run `pull-clements.mjs` before the build: it looks up only names it has not seen.
 - A species missing from the synthetic tree is placed with its genus, or otherwise where it was.
 - Clade ids of earlier augments are kept, because stored puzzles refer to them. A former augment
   genus takes over the node that now holds its species, or the Open Tree node of the same name;
-  failing both, it remains as an empty node.
+  failing both, a named one remains as an empty node and an unnamed one is dropped.
 - A clade new to the rich tree loses an Open Tree name that another node already carries, and a
   genus name that fewer than half of its species carry. Its Open Tree rank is kept only when it
   is narrower than the nearest ranked node above it.

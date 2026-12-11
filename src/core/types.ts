@@ -30,6 +30,10 @@ export interface TaxonNode {
   parentId: string | null;
   /** Wikipedia article title to link to. Falls back to common/sciName. */
   wikiTitle?: string;
+  /** Birds only, set when the tree loads (src/data/corrections.ts): the name the data files and
+   *  their sources use, when `sciName` shows the eBird/Clements name instead. Lookups keyed by
+   *  the source name (range maps, Wikipedia) read this first. */
+  ottName?: string;
   /** Species only: extinct, so no photograph of a living one exists. Mosaic never draws it as
    *  the answer; nothing else reads it. Set by scripts/patch-extinct.mjs. */
   extinct?: boolean;

@@ -23,8 +23,7 @@ import augment from "../src/data/taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, type TaxonNode, type Tree } from "../src/core";
 import { todayKey } from "../src/core/daily";
-import { CLADE_COMMON } from "../src/data/cladeNames";
-import { SPECIES_COMMON } from "../src/data/speciesCommon";
+import { correctNodes } from "../src/data/corrections";
 import {
   decodePuzzle, encodePuzzle, freezeMeaning, type BranchesPuzzle, type KinshipPuzzle,
 } from "../src/data/pinnedPuzzles";
@@ -41,10 +40,7 @@ const refresh = process.argv.includes("--refresh");
 
 // The same tree the app and the pinner build for these two games (see pin-puzzles.ts).
 const withCommon = (nodes: TaxonNode[]): Tree =>
-  buildTree(nodes.map((n) => {
-    const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
-    return fixed ? { ...n, common: fixed } : n;
-  }));
+  buildTree(correctNodes(nodes));
 const tree = withCommon(richNodes((taxonomy as { nodes: TaxonNode[] }).nodes, augment as AugmentDoc<TaxonNode>));
 
 const client = createClient(url, key, { auth: { persistSession: false } });

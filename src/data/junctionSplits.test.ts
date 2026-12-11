@@ -15,7 +15,7 @@ import augment from "./taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "./richTree";
 import manifest from "./junctionSplits.json";
 
-interface Node { id: string; sciName?: string; common?: string; rank?: string; parentId?: string | null; ottTaxon?: string; mddTaxon?: string; colTaxon?: string; clementsTaxon?: string }
+interface Node { id: string; sciName?: string; common?: string; rank?: string; parentId?: string | null; ottTaxon?: string; mddTaxon?: string; colTaxon?: string; clementsTaxon?: string; synthetic?: boolean }
 const nodes = richNodes((taxonomy as { nodes: Node[] }).nodes, augment as AugmentDoc<Node>);
 const byId = new Map(nodes.map((n) => [n.id, n]));
 const baseById = new Map((taxonomy as { nodes: Node[] }).nodes.map((n) => [n.id, n]));
@@ -50,8 +50,11 @@ describe("junction splits", () => {
       for (let c = node!.parentId; c; c = byId.get(c)?.parentId) above.push(c);
       expect(above, `${s.label} is not under its junction in the rich tree`).toContain(s.junction);
       // Unless a naming step (Open Tree, MDD, eBird/Clements, Catalogue of Life) replaced the
-      // label with the node's exact sourced name.
-      if (!node!.ottTaxon && !node!.mddTaxon && !node!.colTaxon && !node!.clementsTaxon) expect(node!.common).toBe(s.label);
+      // label with the node's exact sourced name, or, where that name is false in the rich tree,
+      // the joined-label step named the node from its own parts.
+      const sourced = node!.ottTaxon || node!.mddTaxon || node!.colTaxon || node!.clementsTaxon;
+      const joined = node!.synthetic && node!.sciName?.includes(" & ");
+      if (!sourced && !joined) expect(node!.common).toBe(s.label);
     }
   });
 

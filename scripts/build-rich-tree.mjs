@@ -8,9 +8,11 @@
 // the base, the rich tree keeps those nodes, and the base is exactly its subset: the base parent
 // of every base node is its nearest rich ancestor that is also a base node (richTree.test.ts).
 //
-// THE FILE. taxonomy.json (the base) is not touched. taxonomyAugment.json holds the nodes only the
-// rich tree has, plus `reparent`: base node id -> its parent in the rich tree, for the base nodes
-// a rich-only node now sits above. scripts/rich-tree.mjs and src/data/richTree.ts assemble it.
+// THE FILES. taxonomyAugment.json holds the nodes only the rich tree has, plus `reparent`: base
+// node id -> its parent in the rich tree, for the base nodes a rich-only node now sits above.
+// scripts/rich-tree.mjs and src/data/richTree.ts assemble it. taxonomy.json (the base) changes
+// only where birds are regrouped to follow Clements (below): it takes the new parents and any new
+// group it needs, so the base stays the rich tree's subset.
 //
 // IDS ARE KEPT. Pinned boards name augment clades by id, so an augment genus or family that is
 // still a clade takes over its node (auggen_Chlamydera, not the synthetic ott107080), and one that
@@ -23,11 +25,19 @@
 // A species Open Tree places elsewhere on phylogenetic grounds (umbrella thorn, now Vachellia, apart
 // from the other "Acacia") is not on that path and stays where Open Tree puts it.
 //
+// BIRDS FOLLOW CLEMENTS. For birds the eBird/Clements genus, then family, is a group whatever Open
+// Tree says, base species included: Open Tree puts the sacred ibis with the roseate spoonbill and
+// leaves the greater adjutant loose in the storks. The group's largest part that holds nothing
+// else stays where Open Tree has it and takes in the rest; when that part is one species, a new
+// node in its place holds them all, and the Clements naming step names it. Other species inside
+// the old outline stay where they were, now beside the group. A bird with no Clements entry is
+// neutral: it neither splits a group nor joins one.
+//
 // Species not in the newick keep the genus clade of their relatives, else their old position.
 //   node scripts/build-rich-tree.mjs [--dry]
 //   reads: node_modules/.cache/sel-topology.json, src/data/{taxonomy,taxonomyAugment}.json,
 //          scripts/{ott-lineages,clements-ranks}.json
-//   writes: src/data/taxonomyAugment.json
+//   writes: src/data/taxonomyAugment.json, and src/data/taxonomy.json when the base changes
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -75,11 +85,14 @@ function flatten(root, tipIdByOtt) {
 }
 
 // ---- the old rich tree: where species and legacy clades were ----
-const base = baseDoc.nodes;
-const baseById = new Map(base.map((n) => [n.id, n]));
+// Nodes a previous run made to regroup birds are not in the newick: they are made again below.
+const GATHER = "clements-";
+let base = baseDoc.nodes.filter((n) => !n.id.startsWith(GATHER));
+let baseById = new Map(base.map((n) => [n.id, n]));
 const oldAug = augDoc.nodes;
 const oldReparent = augDoc.reparent ?? {};
-const oldNodes = [...base.map((n) => (oldReparent[n.id] ? { ...n, parentId: oldReparent[n.id] } : n)), ...oldAug];
+// The whole base file, regrouping nodes included: the old tree is only read, for where things were.
+const oldNodes = [...baseDoc.nodes.map((n) => (oldReparent[n.id] ? { ...n, parentId: oldReparent[n.id] } : n)), ...oldAug];
 const old = new Map(oldNodes.map((n) => [n.id, n]));
 const oldKids = new Map();
 for (const n of oldNodes) if (n.parentId) (oldKids.get(n.parentId) ?? oldKids.set(n.parentId, []).get(n.parentId)).push(n.id);
@@ -174,6 +187,46 @@ function repair(keyOf, label) {
 repair(genusKey, "genus clade");
 repair((id) => (isBirdOld(id) && clementsOf(sciOf(id))?.family ? `family|${clementsOf(sciOf(id)).family}` : null), "Clements family clade (birds)");
 
+// ---- 3b. birds follow Clements (see the header) ----
+const gathered = new Set();
+function gather(level) {
+  const groups = new Map();
+  for (const n of R.values()) {
+    if (!n.species || !isBirdOld(n.id)) continue;
+    const k = clementsOf(sciOf(n.id))?.[level];
+    if (k) (groups.get(k) ?? groups.set(k, []).get(k)).push(n.id);
+  }
+  const neutral = (id) => isBirdOld(id) && !clementsOf(sciOf(id));
+  let moved = 0, made = 0, split = 0;
+  for (const [name, ids] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (ids.length < 2) continue;
+    const set = new Set(ids);
+    const ok = (l) => set.has(l) || neutral(l);
+    const m = mrca(ids);
+    if (leaves(m).every(ok)) continue;
+    split++;
+    // Each member's largest subtree below the MRCA that holds only this group.
+    const tops = new Set();
+    for (const s of ids) {
+      let x = s;
+      for (let p = R.get(x).parentId; p && p !== m && leaves(p).every(ok); p = R.get(p).parentId) x = p;
+      tops.add(x);
+    }
+    const parts = [...tops].sort((a, b) => leaves(b).length - leaves(a).length || (a < b ? -1 : 1));
+    let core = parts[0];
+    if (R.get(core).species) {
+      const id = `${GATHER}${level}-${name}`;
+      R.set(id, { id, parentId: R.get(core).parentId });
+      R.get(core).parentId = id; core = id; gathered.add(id); made++;
+    }
+    for (const x of parts.slice(1)) { R.get(x).parentId = core; moved += leaves(x).filter((l) => set.has(l)).length; }
+    reindex();
+  }
+  console.log(`  birds regrouped to their Clements ${level}: ${split} groups, ${moved} species moved, ${made} new nodes`);
+}
+gather("genus");
+gather("family");
+
 // Collapse rich-only unnamed nodes left with one child; drop childless rich-only clades.
 for (let changed = true; changed;) {
   changed = false; reindex();
@@ -213,7 +266,8 @@ for (const Lg of legacy.sort((a, b) => oldSpeciesUnder(a.id).length - oldSpecies
     // the name would appear twice.
     for (let c = R.get(m).parentId; exact && c && leaves(c).length === S.length; c = R.get(c).parentId)
       if (R.get(c).name === Lg.sciName && !baseById.has(c) && !claimed.has(c)) { m = c; break; }
-    const free = (id) => !baseById.has(id) && !claimed.has(id) && id !== "life" && !R.get(id).species;
+    // A regrouping node is no legacy clade's to take: the base may need it under its own id.
+    const free = (id) => !baseById.has(id) && !gathered.has(id) && !claimed.has(id) && id !== "life" && !R.get(id).species;
     // Not a clade of its own: Open Tree's node of the same name, if it holds some of these
     // species (the Amazona node, which also holds the base tree's Amazona), stands for it.
     if (!(exact && free(m))) {
@@ -232,7 +286,12 @@ for (const Lg of legacy.sort((a, b) => oldSpeciesUnder(a.id).length - oldSpecies
     empties.push({ L: Lg, parentId: [Lg.parentId, ...oldAncestors(Lg.id)].find((a) => R.has(a)) ?? "life" });
   }
 }
-for (const { L: Lg, parentId } of empties) { R.set(Lg.id, { id: Lg.id, parentId, empty: true, legacy: true }); keptEmpty++; }
+// An unnamed one is dropped: it has no label to keep resolving, and a stored puzzle names its groups.
+let droppedUnnamed = 0;
+for (const { L: Lg, parentId } of empties) {
+  if (!Lg.sciName && !Lg.common) { droppedUnnamed++; continue; }
+  R.set(Lg.id, { id: Lg.id, parentId, empty: true, legacy: true }); keptEmpty++;
+}
 reindex();
 
 // ---- 4b. names on the new synthetic nodes ----
@@ -275,6 +334,32 @@ for (let changed = true; changed;) {
 }
 reindex();
 
+// ---- 4c. the base follows ----
+// A regrouping node joins the base when the base would see two or more nodes under it (innermost
+// first, so one inside another counts as a base node). Every base node then takes its nearest base
+// ancestor in the rich tree as its parent: unchanged everywhere the birds were not regrouped.
+const baseKidsUnder = (id) => (kids.get(id) ?? []).flatMap((c) => (baseById.has(c) ? [c] : baseKidsUnder(c)));
+const depthR = (id) => ancestors(id).length;
+for (const id of [...gathered].sort((a, b) => depthR(b) - depthR(a) || (a < b ? -1 : 1))) {
+  if (!R.has(id) || baseKidsUnder(id).length < 2) continue;
+  const prev = baseDoc.nodes.find((n) => n.id === id);
+  baseById.set(id, prev ? { ...prev } : { id, sciName: "", rank: "clade", parentId: null });
+}
+const newBaseParent = (id) => ancestors(id).find((a) => baseById.has(a)) ?? null;
+const nextBase = [];
+for (const n of baseDoc.nodes) {
+  const b = baseById.get(n.id);
+  if (!b) continue; // a regrouping node from a previous run the base no longer needs
+  nextBase.push(n.parentId ? { ...b, parentId: newBaseParent(n.id) } : b);
+}
+for (const id of [...baseById.keys()].filter((id) => id.startsWith(GATHER) && !baseDoc.nodes.some((n) => n.id === id)).sort())
+  nextBase.push({ ...baseById.get(id), parentId: newBaseParent(id) });
+const baseChanged = JSON.stringify(nextBase) !== JSON.stringify(baseDoc.nodes);
+const baseMoved = nextBase.filter((n) => { const o = baseDoc.nodes.find((x) => x.id === n.id); return !o || o.parentId !== n.parentId; }).length;
+base = nextBase;
+baseById = new Map(base.map((n) => [n.id, n]));
+console.log(`  base nodes with a new parent or new to the base: ${baseMoved}`);
+
 // ---- 5. fields ----
 const oldAugById = new Map(oldAug.map((n) => [n.id, n]));
 const outNodes = [], reparent = {};
@@ -311,7 +396,7 @@ for (const b of base) {
 const species = [...R.values()].filter((n) => n.species).length;
 console.log(`✓ rich tree: ${R.size} nodes, ${species} species (${base.filter((n) => n.rank === "species").length} base)`);
 console.log(`  ${fallback.length} augment species not in the newick: ${placedFallback} placed with their genus, ${placedOld} where they were`);
-console.log(`  legacy augment clades: ${same} are synthetic nodes, ${renamed} took over their clade (${sameName} the same-named Open Tree node), ${keptEmpty} kept as empty nodes`);
+console.log(`  legacy augment clades: ${same} are synthetic nodes, ${renamed} took over their clade (${sameName} the same-named Open Tree node), ${keptEmpty} kept as empty nodes, ${droppedUnnamed} unnamed ones dropped`);
 console.log(`  new synthetic clades: ${newClades} (${demoted} ranks under an equal or lower rank set to clade); base nodes with a rich-only parent: ${Object.keys(reparent).length}`);
 if (!dry) {
   // Sorted by id, so a rerun writes the same bytes.
@@ -320,4 +405,8 @@ if (!dry) {
   const rpSorted = Object.fromEntries(Object.entries(reparent).sort(([x], [y]) => byKey(x, y)));
   writeFileSync(resolve(ROOT, "src/data/taxonomyAugment.json"), JSON.stringify({ nodes: outNodes, reparent: rpSorted }));
   console.log("  wrote src/data/taxonomyAugment.json");
+  if (baseChanged) {
+    writeFileSync(resolve(ROOT, "src/data/taxonomy.json"), JSON.stringify({ ...baseDoc, nodes: base }));
+    console.log("  wrote src/data/taxonomy.json");
+  }
 }

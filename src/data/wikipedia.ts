@@ -27,7 +27,7 @@ export interface WikiSummary {
 function candidateTitles(node: TaxonNode): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const t of [node.wikiTitle, node.sciName, node.common]) {
+  for (const t of [node.wikiTitle, node.ottName, node.sciName, node.common]) {
     const v = t?.trim();
     if (v && !seen.has(v.toLowerCase())) {
       seen.add(v.toLowerCase());

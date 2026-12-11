@@ -156,7 +156,10 @@ const lineageResolver: Resolver<"lineage"> = {
   //   leaf moves every unpinned draw in any scope containing it. More to the point, a pinned
   //   future answer_id pointing AT it would now dangle and break that whole day. → re-pin
   //   un-played future dates.
-  version: 5,
+  // v6 (2026-12-11): no Lineage code change. Base birds are regrouped to follow their Clements
+  //   genus and family, and the base names now come from the current naming steps (sourced names
+  //   added where true, false ones dropped), which moves scopes, targets and draws. → re-pin.
+  version: 6,
   compute(tree, date) {
     const rules = resolveDailyRules(date);
     return {
@@ -488,7 +491,9 @@ const mosaicResolver: Resolver<"mosaic"> = {
   // v6 (2026-12-11): the anti-repeat window went from 45 to 180 days, enforced by taking recent
   //   answers out of the draw instead of re-rolling, and a repeat now records `photo` so it
   //   shows a different picture. → re-pin un-played future dates.
-  version: 6,
+  // v7 (2026-12-11): no Mosaic code change; the base tree changed (see Lineage v6), which moves
+  //   the drill levels and the pool. → re-pin un-played future dates.
+  version: 7,
   compute(tree, date, opts) {
     const scopeRootId = mosaicScopeId(tree);
     const day = mosaicDayFor(tree, date, scopeRootId, opts?.avoidOn);
