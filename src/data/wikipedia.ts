@@ -268,8 +268,9 @@ export async function fetchWikiImage(node: TaxonNode): Promise<WikiImage | null>
  *  alternates are the escape hatch, and they are also the only remedy for a misidentified
  *  community photo that does not require someone to curate the species by hand.
  *
- *  Deliberately NOT offered in Mosaic, where the photograph is the entire puzzle, or on the
- *  post-game surfaces, which have no such problem to solve. */
+ *  Not offered for paging in Mosaic, where the photograph is the entire puzzle, or on the
+ *  post-game surfaces, which have no such problem to solve. Mosaic does read it to give a
+ *  repeat answer a different picture (MosaicPuzzle.photo). */
 export async function fetchImageAlternates(node: TaxonNode): Promise<WikiImage[]> {
   const first = await fetchWikiImage(node);
   const out: WikiImage[] = first ? [first] : [];

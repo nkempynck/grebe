@@ -10,7 +10,7 @@ import { CLADE_COMMON } from "../data/cladeNames";
 import { MOSAIC_TOP_GROUPS, groupClades } from "../data/mosaicGroups";
 import { CHARACTERS, characterRow, characterValue, missingCladeNames, NA } from "./mosaicChars";
 import {
-  mosaicAnswerFor, mosaicPool, mosaicBrowseSet, scoreMosaicGuess, mosaicRung, mosaicAids, mosaicAidsFor,
+  mosaicAnswerFor, mosaicDayFor, mosaicPool, mosaicBrowseSet, scoreMosaicGuess, mosaicRung, mosaicAids, mosaicAidsFor,
   mosaicTierForDate, mosaicDegrees, mosaicScopeId, mosaicLineagePath, mosaicDrillOptions,
   mosaicSampleAnswer, mosaicTileOrder, mosaicMinViews, mosaicLadder, setServedMosaicHistory,
   MOSAIC_ANTI_REPEAT_WINDOW,
@@ -90,7 +90,8 @@ describe("mosaic board", () => {
   it("does not repeat an answer inside the anti-repeat window", () => {
     const lastSeen = new Map<string, number>();
     const tooSoon: string[] = [];
-    for (let i = 0; i < 120; i++) {
+    // Long enough that the famous end is used up: the old re-roll let repeats through there.
+    for (let i = 0; i < MOSAIC_ANTI_REPEAT_WINDOW * 3; i++) {
       const d = new Date(Date.UTC(2026, 8, 1) + i * 86400000).toISOString().slice(0, 10);
       const a = mosaicAnswerFor(tree, d)!;
       const prev = lastSeen.get(a);
@@ -98,6 +99,22 @@ describe("mosaic board", () => {
       lastSeen.set(a, i);
     }
     expect(tooSoon).toEqual([]);
+  });
+
+  // `prior` picks a repeat's photograph, so it has to count real showings: days from launch,
+  // never the warm-up the walk runs from MOSAIC_ANCHOR.
+  it("counts earlier showings of the answer from launch day", () => {
+    const seen = new Map<string, number>();
+    let repeats = 0;
+    for (let i = 0; i < MOSAIC_ANTI_REPEAT_WINDOW * 3; i++) {
+      const d = new Date(Date.UTC(2026, 8, 7) + i * 86400000).toISOString().slice(0, 10);
+      const day = mosaicDayFor(tree, d)!;
+      expect(day.answerId).toBe(mosaicAnswerFor(tree, d));
+      expect(day.prior, d).toBe(seen.get(day.answerId) ?? 0);
+      if (day.prior > 0) repeats++;
+      seen.set(day.answerId, (seen.get(day.answerId) ?? 0) + 1);
+    }
+    expect(repeats).toBeGreaterThan(0);
   });
 
   // The dated draw used to hold ONE pool at the base floor, so raising Monday's floor moved

@@ -176,7 +176,7 @@ export function mosaicScopeId(tree: Tree): string {
  *  the Arctic tern, the Asian hornet and Cuvier's beaked whale — still a stretch, still
  *  nameable.
  *
- *  472 animals is plenty against a 45-day anti-repeat window and one board a day. */
+ *  The pool is comfortably larger than MOSAIC_ANTI_REPEAT_WINDOW at one board a day. */
 export const MOSAIC_MIN_VIEWS = 20000;
 
 /** …and the higher floor the opening days draw against: 308 animals, median 49000 views
@@ -274,15 +274,20 @@ export function mosaicBrowseSet(tree: Tree, scopeRootId: string): string[] {
 }
 
 /** One weighted draw. Weighted toward the better-known end of the pool, like Lineage, so the
- *  median day is a species people have actually heard of. `attempt` re-rolls it. */
+ *  median day is a species people have actually heard of. A zero weight is never drawn, which
+ *  is how the dated walk keeps recent answers out. */
 function drawFrom(pool: string[], weights: number[], total: number, seed: string): string {
   const u = (xmur3(seed) / 4294967296) * total;
   let acc = 0;
+  let last = pool.length - 1;
   for (let i = 0; i < pool.length; i++) {
+    if (weights[i] <= 0) continue;
     acc += weights[i];
+    last = i;
     if (u < acc) return pool[i];
   }
-  return pool[pool.length - 1];
+  // Floating-point drift past the last bucket: the last species that had weight.
+  return pool[last];
 }
 
 /** How much one recent appearance costs a group in the next draw, and how far back "recent"
@@ -371,8 +376,13 @@ export function mosaicSampleAnswer(
 
 /** No species may come round again within this many days. The pool is a few hundred animals
  *  and the draw is weighted hard toward the famous end, so without this the same headline
- *  species really does land twice in a week — a test caught the horse on two consecutive days. */
-export const MOSAIC_ANTI_REPEAT_WINDOW = 45;
+ *  species really does land twice in a week — a test caught the horse on two consecutive days.
+ *
+ *  Was 45 until v6. That was honoured and still read as a repeat: the famous end came back
+ *  within a few months, which players remember. Half a year costs the median day a little fame
+ *  and leaves the smaller Monday/Tuesday pool far from used up. Repeats past the window are
+ *  unavoidable with a pool this size; those get a different photograph (mosaicDayFor). */
+export const MOSAIC_ANTI_REPEAT_WINDOW = 180;
 /** The first day Mosaic exists. Before it the game is not offered, cannot be dealt and cannot
  *  be recorded — the tab is not in the nav and the card is not on the home page.
  *
@@ -422,6 +432,8 @@ const shiftDay = (d: string, n: number) => {
 
 /** date -> answer, per (tree, scope). The walk is forward-only and each day is O(pool). */
 let answerCache = new WeakMap<Tree, Map<string, Map<string, string>>>();
+/** The same, per avoider (see mosaicDayFor). */
+let avoidCache = new WeakMap<object, WeakMap<Tree, Map<string, Map<string, string>>>>();
 
 /** One weighted draw's worth of pool, built once per (tree, scope, floor).
  *
@@ -479,11 +491,27 @@ let servedMosaic: Map<string, string> | null = null;
 export function setServedMosaicHistory(served: Map<string, string> | null): void {
   servedMosaic = served && served.size ? served : null;
   answerCache = new WeakMap();
+  avoidCache = new WeakMap();
 }
 
 /** The day's answer, avoiding anything served in the previous MOSAIC_ANTI_REPEAT_WINDOW days.
  *  Served days come from setServedMosaicHistory when it is installed; the rest regenerate. */
 export function mosaicAnswerFor(
+  tree: Tree,
+  dateKey: string,
+  scopeRootId?: string,
+  avoidOn?: (dateKey: string) => ReadonlySet<string>
+): string | null {
+  return mosaicDayFor(tree, dateKey, scopeRootId, avoidOn)?.answerId ?? null;
+}
+
+/** The day's answer, and how many times it was dealt on earlier days.
+ *
+ *  `prior` is what picks the photograph: a repeat past the window is unavoidable with a pool of
+ *  a few hundred, and the same picture again is the part players notice. It counts only days
+ *  from MOSAIC_LAUNCH, because the walk starts at MOSAIC_ANCHOR and the days between were never
+ *  shown to anyone. */
+export function mosaicDayFor(
   tree: Tree,
   dateKey: string,
   scopeRootId?: string,
@@ -496,42 +524,58 @@ export function mosaicAnswerFor(
    *  its tiles are even in Mosaic's pool — so this is a guard against the rare day, not a
    *  reshaping of the schedule. */
   avoidOn?: (dateKey: string) => ReadonlySet<string>
-): string | null {
+): { answerId: string; prior: number } | null {
   const scope = scopeRootId ?? mosaicScopeId(tree);
   if (!mosaicDraw(tree, scope, MOSAIC_MIN_VIEWS).pool.length) return null;
 
-  const seedOf = (d: string, attempt: number) => {
-    const base = `grebe:mosaic:${MOSAIC_SCHEDULE_SALT}:${d}:${scope}`;
-    return attempt === 0 ? base : `${base}:${attempt}`;
-  };
-  const drawDay = (d: string, attempt: number) => {
+  const seed = (d: string) => `grebe:mosaic:${MOSAIC_SCHEDULE_SALT}:${d}:${scope}`;
+  if (dateKey < MOSAIC_ANCHOR) {
+    const { pool, weights, total } = drawOn(tree, scope, dateKey);
+    return { answerId: drawFrom(pool, weights, total, seed(dateKey)), prior: 0 };
+  }
+  // Recent answers and today's other boards are taken OUT of the draw, not re-rolled against.
+  // Re-rolling gave up after a fixed number of tries, which a long window outlasts: the famous
+  // end is mostly used up, so every retry lands on it again and a repeat slips through.
+  const drawDay = (d: string, blocked: ReadonlySet<string>) => {
     const { pool, weights, total } = drawOn(tree, scope, d);
-    return drawFrom(pool, weights, total, seedOf(d, attempt));
+    if (blocked.size) {
+      let open = 0;
+      const w = weights.map((x, i) => { const v = blocked.has(pool[i]) ? 0 : x; open += v; return v; });
+      // Everything blocked only if the window outgrows the pool. A repeat beats no board.
+      if (open > 0) return drawFrom(pool, w, open, seed(d));
+    }
+    return drawFrom(pool, weights, total, seed(d));
   };
-  if (dateKey < MOSAIC_ANCHOR) return drawDay(dateKey, 0);
 
-  // The memo is per (tree, scope) and holds picks made under ONE set of rules. An avoider
-  // changes those rules, so it gets its own map rather than reading picks drawn without it.
-  let byScope = answerCache.get(tree);
-  if (!byScope) { byScope = new Map(); answerCache.set(tree, byScope); }
-  const cacheKey = avoidOn ? `${scope}\u0000avoid` : scope;
-  let days = byScope.get(cacheKey);
-  if (!days) { days = new Map(); byScope.set(cacheKey, days); }
+  // The memo is per (tree, scope) and holds picks made under ONE set of rules. Each avoider
+  // changes those rules, so each gets its own map, keyed on the function itself: one changed day
+  // moves every later draw now that recent answers leave the pool, so two avoiders sharing a map
+  // read each other's schedules. Callers make one avoider per run, which keeps the memo useful.
+  let byScope: Map<string, Map<string, string>> | undefined;
+  if (avoidOn) {
+    let byTree = avoidCache.get(avoidOn);
+    if (!byTree) { byTree = new WeakMap(); avoidCache.set(avoidOn, byTree); }
+    byScope = byTree.get(tree);
+    if (!byScope) { byScope = new Map(); byTree.set(tree, byScope); }
+  } else {
+    byScope = answerCache.get(tree);
+    if (!byScope) { byScope = new Map(); answerCache.set(tree, byScope); }
+  }
+  let days = byScope.get(scope);
+  if (!days) { days = new Map(); byScope.set(scope, days); }
 
   const recent: string[] = [];
+  const shown = new Map<string, number>();
   for (let d = MOSAIC_ANCHOR; ; d = shiftDay(d, 1)) {
     let pick = days.get(d) ?? servedMosaic?.get(d);
     if (pick === undefined) {
-      // Re-roll until the draw is neither a recent answer nor on another game's board today.
-      // Bounded: a pool of hundreds against a window of tens always has something left.
-      const avoid = avoidOn?.(d);
-      const rejected = (id: string | null) =>
-        id === null || recent.includes(id) || avoid?.has(id) === true;
-      pick = drawDay(d, 0);
-      for (let a = 1; a <= 24 && rejected(pick); a++) pick = drawDay(d, a);
+      const blocked = new Set(recent);
+      for (const id of avoidOn?.(d) ?? []) blocked.add(id);
+      pick = drawDay(d, blocked);
       days.set(d, pick);
     }
-    if (d === dateKey) return pick;
+    if (d === dateKey) return { answerId: pick, prior: shown.get(pick) ?? 0 };
+    if (d >= MOSAIC_LAUNCH) shown.set(pick, (shown.get(pick) ?? 0) + 1);
     recent.push(pick);
     if (recent.length > MOSAIC_ANTI_REPEAT_WINDOW) recent.shift();
   }

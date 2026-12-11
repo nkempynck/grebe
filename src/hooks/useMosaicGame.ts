@@ -28,7 +28,7 @@ import {
   MOSAIC_GROUP_WINDOW,
   type MosaicGuess, type MosaicMechanic, type MosaicAids,
 } from "../core/mosaic";
-import { fetchWikiImage, fetchWikiShot, type WikiShot } from "../data/wikipedia";
+import { fetchImageAlternates, fetchWikiImage, fetchWikiShot, type WikiShot } from "../data/wikipedia";
 import { setMosaicPrefs, useMosaicPrefs } from "../data/mosaicPrefs";
 import {
   loadMosaicProgress, saveMosaicProgress, clearMosaicProgress, usableProgress,
@@ -366,8 +366,17 @@ export function useMosaicGame(
     if (daily) {
       const node = dailyAnswerId ? tree.byId.get(dailyAnswerId) : null;
       if (!node) { setMissing(true); return; }
+      const showing = pinned?.photo ?? 0;
       void (async () => {
-        const image = await fetchWikiImage(node);
+        // A repeat answer gets a different photograph: the n-th in the alternates list, which
+        // leads with the usual picture and skips iNaturalist's copy of it when that IS the usual
+        // picture. Wraps if a species has fewer photos than showings. The alternates chunk is
+        // downloaded only on these days.
+        let image = showing > 0 ? null : await fetchWikiImage(node);
+        if (showing > 0) {
+          const all = await fetchImageAlternates(node);
+          image = all.length ? all[showing % all.length] : null;
+        }
         if (!live) return;
         if (!image?.full) { setMissing(true); return; }
         const shot = await fetchWikiShot(image, MOSAIC_IMAGE_WIDTH);
@@ -414,7 +423,7 @@ export function useMosaicGame(
     // NOT keyed on the bench's photoSource. A resumed board restores its stored shot, so
     // re-running this would swap the source for a fresh deal and silently keep the old
     // picture for a board in progress. Deal a new board (🎲) to see the other source.
-  }, [tree, rootId, guard, deal, dev?.nonce, aids.tier, pool, daily, date, dailyAnswerId, notYet]);
+  }, [tree, rootId, guard, deal, dev?.nonce, aids.tier, pool, daily, date, dailyAnswerId, pinned?.photo, notYet]);
 
 
   const answerId = board?.answerId ?? null;

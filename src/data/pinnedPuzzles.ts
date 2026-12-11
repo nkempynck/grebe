@@ -23,7 +23,7 @@ import { DAILY_EPOCH, todayKey } from "../core/daily";
 import { resolveDailyRules, dailyAnswerFor } from "./dailySchedule";
 import { gridBoardFor } from "./gridDaily";
 import { branchesBoardFor } from "./branchesDaily";
-import { mosaicAnswerFor, mosaicScopeId, mosaicTierForDate } from "../core/mosaic";
+import { mosaicDayFor, mosaicScopeId, mosaicTierForDate } from "../core/mosaic";
 import { guardFrom } from "./boardGuardCore";
 import { supabase } from "./supabase";
 
@@ -69,6 +69,9 @@ export interface MosaicPuzzle {
   answerId: string;
   scopeRootId: string;
   tier: number;
+  /** How many times this answer was dealt before (v6+). Picks the photograph, so a repeat
+   *  shows a different one: 0 or absent is the usual picture, n the n-th alternate. */
+  photo?: number;
 }
 
 export interface PuzzleByGame {
@@ -433,12 +436,16 @@ const mosaicResolver: Resolver<"mosaic"> = {
   //   new schedule does not repeat what players just had. Re-pin with --force.
   // v5 (2026-10-05): the answer must have a real photograph (TaxonNode.photo), as Kinship and
   //   Branches tiles must. → re-pin un-played future dates.
-  version: 5,
+  // v6 (2026-12-11): the anti-repeat window went from 45 to 180 days, enforced by taking recent
+  //   answers out of the draw instead of re-rolling, and a repeat now records `photo` so it
+  //   shows a different picture. → re-pin un-played future dates.
+  version: 6,
   compute(tree, date, opts) {
     const scopeRootId = mosaicScopeId(tree);
-    const answerId = mosaicAnswerFor(tree, date, scopeRootId, opts?.avoidOn);
-    if (!answerId) return null;
-    return { answerId, scopeRootId, tier: mosaicTierForDate(date) };
+    const day = mosaicDayFor(tree, date, scopeRootId, opts?.avoidOn);
+    if (!day) return null;
+    const base = { answerId: day.answerId, scopeRootId, tier: mosaicTierForDate(date) };
+    return day.prior > 0 ? { ...base, photo: day.prior } : base;
   },
   encode: (p) => ({ enc: b64encode(JSON.stringify(p)) }),
   decode: (raw) => JSON.parse(b64decode(raw.enc)) as MosaicPuzzle,
