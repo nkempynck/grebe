@@ -1,5 +1,5 @@
 // Clade pageviews. Sets `cladeViews` on every non-species node whose scientific name has a
-// pageview entry, in BOTH src/data/taxonomy.json and src/data/taxonomyAugment.json.
+// pageview entry.
 //
 // WHY. Kinship rates a group by the median pageviews of the four SPECIES it would show, and
 // that badly underrates groups whose fame lives in the group rather than its members.
@@ -21,14 +21,17 @@
 //
 // Re-run after finalize-taxonomy.mjs, like patch-wiki-titles.mjs — finalize rebuilds
 // taxonomy.json from sel-nodes-named.json and knows nothing about this field.
-// Run: node scripts/patch-clade-views.mjs [--dry]
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+// TWO TREES. --base covers taxonomy.json. Without it, the rich tree: the augment's nodes, and
+// a base node whose rich-tree name differs (an `override`, see rich-tree.mjs) gets its views
+// there. Run both after the naming steps, since a name they add can carry views.
+// Run: node scripts/patch-clade-views.mjs [--base] [--dry]
+import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { loadRich, modeFromArgs } from "./rich-tree.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = resolve(ROOT, "node_modules/.cache/sel-pool-pageviews.json");
-const TARGETS = [resolve(ROOT, "src/data/taxonomy.json"), resolve(ROOT, "src/data/taxonomyAugment.json")];
 const dry = process.argv.includes("--dry");
 
 if (!existsSync(CACHE)) {
@@ -37,26 +40,24 @@ if (!existsSync(CACHE)) {
 }
 const views = JSON.parse(readFileSync(CACHE, "utf8"));
 
-for (const file of TARGETS) {
-  const data = JSON.parse(readFileSync(file, "utf8"));
-  const clades = data.nodes.filter((n) => n.rank !== "species" && n.sciName);
-  let set = 0, cleared = 0, missing = 0;
-  for (const n of clades) {
-    const v = views[n.sciName];
-    if (typeof v === "number" && v > 0) {
-      if (n.cladeViews !== v) set++;
-      n.cladeViews = v;
-    } else {
-      // A previous run may have written a value the cache no longer backs.
-      if (n.cladeViews !== undefined) { delete n.cladeViews; cleared++; }
-      missing++;
-    }
+const { all, meta, mode, save, isBaseName } = loadRich({ mode: modeFromArgs() });
+// In the rich tree a node that keeps its base name keeps its base views: that is --base's job.
+const clades = all.filter((n) => n.rank !== "species" && n.sciName && !isBaseName(n));
+let set = 0, cleared = 0, missing = 0;
+for (const n of clades) {
+  const v = views[n.sciName];
+  if (typeof v === "number" && v > 0) {
+    if (n.cladeViews !== v) set++;
+    n.cladeViews = v;
+  } else {
+    // A previous run may have written a value the cache no longer backs.
+    if (n.cladeViews !== undefined) { delete n.cladeViews; cleared++; }
+    missing++;
   }
-  const name = file.split("/").pop();
-  console.log(`${name}: ${clades.length} named clades — set/updated ${set}, no entry ${missing}${cleared ? `, cleared ${cleared}` : ""}`);
-  if (!dry) {
-    data.cladeViewsPatchedAt = new Date().toISOString();
-    writeFileSync(file, JSON.stringify(data));
-  }
+}
+console.log(`${mode} tree: ${clades.length} named clades — set/updated ${set}, no entry ${missing}${cleared ? `, cleared ${cleared}` : ""}`);
+if (!dry) {
+  meta.cladeViewsPatchedAt = new Date().toISOString();
+  save();
 }
 console.log(dry ? "--dry: nothing written" : "✓ written");

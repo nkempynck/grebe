@@ -23,6 +23,8 @@
 // when the pool/classification changes. New-GENUS placement (phase 2) works the same way
 // via scripts/pull-genus-anchors.mjs -> sel-genus-anchors.json, one rank down.
 //
+// This step chooses the species. Where they sit is decided by build-rich-tree.mjs, run next.
+//
 //   node scripts/build-augment.mjs
 //   reads: src/data/taxonomy.json,
 //          node_modules/.cache/{sel-pool,sel-classify-otl,sel-family-anchors,sel-genus-anchors}.json
@@ -58,11 +60,14 @@ const FIX_ONLY = process.argv.includes("--fix-only");
 const ADD_ONLY = FIX_ONLY || process.argv.includes("--add-only");
 const ADD_MIN_VIEWS = 1000;
 const AUG_PATH = resolve(ROOT, "src/data/taxonomyAugment.json");
-const existing = ADD_ONLY ? JSON.parse(readFileSync(AUG_PATH, "utf8")).nodes : [];
+const existingDoc = ADD_ONLY ? JSON.parse(readFileSync(AUG_PATH, "utf8")) : { nodes: [] };
+const existing = existingDoc.nodes;
 const baseTax = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomy.json"), "utf8"));
 // Everything already in the tree, base plus (in add-only mode) the current augment, is the
-// structure new species are placed against.
-const tax = { nodes: [...baseTax.nodes, ...existing] };
+// structure new species are placed against. These placements are provisional: run
+// build-rich-tree.mjs next, which places every augment species from the synthetic tree.
+const rp = existingDoc.reparent ?? {};
+const tax = { nodes: [...baseTax.nodes.map((n) => (rp[n.id] ? { ...n, parentId: rp[n.id] } : n)), ...existing] };
 // English names from Wikidata (P1843), for species whose article sits under a Latin title.
 // Optional: without the cache (scripts/pull-pool-names.mjs) only article titles name a species.
 const splitGenera = new Set(JSON.parse(readFileSync(resolve(ROOT, "src/data/junctionSplits.json"), "utf8")).splits.flatMap((x) => x.genera));
@@ -442,7 +447,9 @@ const added = nodes.length;
 if (ADD_ONLY) nodes.unshift(...existing);
 const OUT = AUG_PATH;
 if (process.argv.includes("--dry")) { console.log(`(dry run: ${added} nodes would be added)`); process.exit(0); }
-writeFileSync(OUT, JSON.stringify({ nodes }));
+// `reparent` is kept for build-rich-tree: it tells it which base species sat inside a legacy
+// augment clade, so the clade id goes back on the same node.
+writeFileSync(OUT, JSON.stringify(existingDoc.reparent ? { nodes, reparent: existingDoc.reparent } : { nodes }));
 const species = nodes.filter((n) => n.rank === "species").length;
 console.log(`✓ augment: ${species} species, ${breadthGenera + newFamGenera} new genera, ${newFamilies} new families`);
 console.log(`  1. depth  (top-up in-set genera):            ${depthGenera} genera`);

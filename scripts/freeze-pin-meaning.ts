@@ -20,6 +20,7 @@
 import { createClient } from "@supabase/supabase-js";
 import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, type TaxonNode, type Tree } from "../src/core";
 import { todayKey } from "../src/core/daily";
 import { CLADE_COMMON } from "../src/data/cladeNames";
@@ -44,10 +45,7 @@ const withCommon = (nodes: TaxonNode[]): Tree =>
     const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
     return fixed ? { ...n, common: fixed } : n;
   }));
-const tree = withCommon([
-  ...(taxonomy as { nodes: TaxonNode[] }).nodes,
-  ...(augment as { nodes: TaxonNode[] }).nodes,
-]);
+const tree = withCommon(richNodes((taxonomy as { nodes: TaxonNode[] }).nodes, augment as AugmentDoc<TaxonNode>));
 
 const client = createClient(url, key, { auth: { persistSession: false } });
 type Row = { game: G; puzzle_date: string; payload: unknown; version: number };

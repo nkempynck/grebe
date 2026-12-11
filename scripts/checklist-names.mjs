@@ -13,13 +13,12 @@
 // tree (never `rank`, see patch-ott-names.mjs), and provenance in `field`. A made-up Kinship
 // label it replaces stops being `synthetic`. It first clears names it gave earlier (by `field`),
 // so a rerun recomputes; names from steps that ran before it are left alone.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { loadRich, modeFromArgs } from "./rich-tree.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = resolve(ROOT, "src/data/taxonomy.json");
-const AUG = resolve(ROOT, "src/data/taxonomyAugment.json");
 
 // Same order as check-taxonomy-ranks.mjs, which verifies the result.
 const ORDER = [
@@ -39,16 +38,14 @@ const ORDER = [
  * @param {boolean} [o.dry]
  */
 export function applyChecklistNames({ snapshot, field, inScope, provenance, dry }) {
-  const base = JSON.parse(readFileSync(BASE, "utf8"));
-  const aug = JSON.parse(readFileSync(AUG, "utf8"));
+  const { meta, all, save, isBaseName } = loadRich({ mode: modeFromArgs() });
   const list = JSON.parse(readFileSync(resolve(ROOT, "scripts", snapshot), "utf8"));
-  const all = [...base.nodes, ...aug.nodes];
   const byId = new Map(all.map((n) => [n.id, n]));
   const kids = new Map();
   for (const n of all) if (n.parentId != null) (kids.get(n.parentId) ?? kids.set(n.parentId, []).get(n.parentId)).push(n.id);
 
   let cleared = 0;
-  for (const n of all) if (n[field]) { n.sciName = ""; delete n.sepRank; delete n[field]; cleared++; }
+  for (const n of all) if (n[field] && !isBaseName(n)) { n.sciName = ""; delete n.sepRank; delete n[field]; cleared++; }
 
   const speciesUnder = new Map();
   const under = (id) => {
@@ -60,6 +57,19 @@ export function applyChecklistNames({ snapshot, field, inScope, provenance, dry 
     return out;
   };
   const scoped = new Set(all.filter((n) => n.rank === "species" && inScope(n, byId)).map((n) => n.id));
+
+  // A base-file name this checklist gave that is false in the rich tree (it holds a species the
+  // checklist puts outside the taxon: Lathyrus under Vicia) is dropped there; see patch-ott-names.
+  for (const n of all) {
+    if (!n[field] || !isBaseName(n)) continue;
+    // Homonyms (the two Prunella): the same-named taxon most of its species belong to.
+    const idxs = under(n.id).map((id) => list.species[byId.get(id).sciName]).filter(Boolean);
+    const named = Object.keys(list.taxa).filter((k) => list.taxa[k][1] === n.sciName).map(Number);
+    const t = named.map((k) => [k, idxs.filter((idx) => idx.includes(k)).length]).sort((x, y) => y[1] - x[1])[0]?.[0];
+    if (t === undefined) continue;
+    const outsider = idxs.some((idx) => !idx.includes(t));
+    if (outsider) { console.log(`  rich tree: ${n.sciName} dropped, it holds a species the checklist puts outside it`); n.sciName = ""; delete n.sepRank; delete n[field]; cleared++; }
+  }
 
   const genusRank = list.ranks.indexOf("genus");
   const genusTaxa = new Map();
@@ -78,7 +88,8 @@ export function applyChecklistNames({ snapshot, field, inScope, provenance, dry 
   }
 
   const LATIN_WORD = /^[A-Z][a-z]+$/;
-  const usedNames = new Set(all.filter((n) => n.sciName && !n.synthetic).map((n) => n.sciName));
+  // An empty node (an emptied earlier augment clade) does not block a name; see patch-ott-names.
+  const usedNames = new Set(all.filter((n) => n.sciName && !n.synthetic && under(n.id).length).map((n) => n.sciName));
   const depth = (id) => { let d = 0; for (let x = id; x; x = byId.get(x)?.parentId) d++; return d; };
   // An English name from patch-clade-common (`commonSource`) came from the Latin name being
   // recomputed, so it does not block it (see patch-ott-names.mjs).
@@ -148,9 +159,8 @@ export function applyChecklistNames({ snapshot, field, inScope, provenance, dry 
   console.log(`  by rank: ${Object.entries(ranks).sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(", ")}` +
     (unranked ? `; ${unranked} named without a rank (the checklist's contradicts the tree's)` : ""));
   if (!dry) {
-    base[`${field}Source`] = list.source;
-    writeFileSync(BASE, JSON.stringify(base));
-    writeFileSync(AUG, JSON.stringify(aug));
+    meta[`${field}Source`] = list.source;
+    save();
   }
   return { named: [...byTaxon.values()].map(({ id }) => byId.get(id)) };
 }

@@ -23,6 +23,7 @@
 import { createClient } from "@supabase/supabase-js";
 import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, DAILY_EPOCH, type TaxonNode, type Tree } from "../src/core";
 import { CLADE_COMMON } from "../src/data/cladeNames";
 import { SPECIES_COMMON } from "../src/data/speciesCommon";
@@ -98,7 +99,7 @@ async function main() {
     );
   const baseNodes = (taxonomy as { nodes: TaxonNode[] }).nodes;
   const tree = withCommon(baseNodes);                                   // Lineage: curated in-set
-  const richTree = withCommon([...baseNodes, ...(augment as { nodes: TaxonNode[] }).nodes]); // Kinship/Branches
+  const richTree = withCommon(richNodes(baseNodes, augment as AugmentDoc<TaxonNode>)); // Kinship/Branches
   const treeFor = (game: Game): Tree => (game === "lineage" || game === "mosaic" ? tree : richTree);
   const client = createClient(url, key, { auth: { persistSession: false } });
 

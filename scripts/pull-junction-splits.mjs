@@ -46,6 +46,14 @@ const MIN_SPECIES = 4;
 
 const tax = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomy.json"), "utf8"));
 const aug = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomyAugment.json"), "utf8"));
+// SUPERSEDED for new splits by build-rich-tree.mjs: the rich tree carries Open Tree's own nodes,
+// so Kinship no longer needs a split to see a genus. The committed cache still feeds
+// patch-junction-splits.mjs. This search reads the old grafted augment and would misread the
+// rich one.
+if (aug.reparent) {
+  console.error("✗ the augment is a rich tree (build-rich-tree.mjs); this search no longer applies");
+  process.exit(1);
+}
 const byId = new Map();
 for (const n of [...tax.nodes, ...aug.nodes]) if (!byId.has(n.id)) byId.set(n.id, n);
 const kids = new Map();

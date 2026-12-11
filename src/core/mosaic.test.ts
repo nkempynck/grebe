@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import taxonomy from "../data/taxonomy.json";
 import augment from "../data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../data/richTree";
 import { buildTree } from "./index";
 import { generateGridBoard } from "./grid";
 import { guardFrom } from "../data/boardGuard";
@@ -344,10 +345,7 @@ describe("mosaic does not answer Kinship", () => {
   // What the two AIDS count: every animal in the tree, not the fame-filtered answer set.
   // Guarding that set here would test panels the player no longer sees.
   const browse = new Set(mosaicBrowseSet(tree, mosaicScopeId(tree)));
-  const richTree = buildTree([
-    ...(taxonomy as { nodes: Nodes }).nodes,
-    ...(augment as { nodes: Nodes }).nodes,
-  ]);
+  const richTree = buildTree(richNodes((taxonomy as { nodes: Nodes }).nodes, augment as AugmentDoc<Nodes[number]>));
   const boards = (() => {
     const out: { cladeId: string; memberIds: string[] }[][] = [];
     // The generator directly, not gridBoardFor: the scheduled version replays the anti-repeat

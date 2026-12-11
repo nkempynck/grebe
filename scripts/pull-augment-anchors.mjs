@@ -28,6 +28,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const base = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomy.json"), "utf8"));
 const aug = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomyAugment.json"), "utf8"));
+// SUPERSEDED by build-rich-tree.mjs, which places every augment species and genus from the
+// synthetic tree. Run on the rich-tree augment, this would move its nodes back onto the base.
+if (aug.reparent) {
+  console.error("✗ the augment is a rich tree (build-rich-tree.mjs); this patch no longer applies");
+  process.exit(1);
+}
 const baseById = new Map(base.nodes.map((n) => [n.id, n]));
 const all = [...base.nodes, ...aug.nodes];
 const byId = new Map(all.map((n) => [n.id, n]));

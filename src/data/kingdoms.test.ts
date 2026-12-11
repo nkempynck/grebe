@@ -1,12 +1,13 @@
 import { describe, it, expect } from "vitest";
 import taxonomy from "./taxonomy.json";
 import augment from "./taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "./richTree";
 import lineages from "../../scripts/ott-lineages.json";
 import type { TaxonNode } from "../core";
 
 // A genus name can belong to an animal and a plant (Linaria: linnets and toadflaxes), and the
 // augment grafts by genus name. Every species must sit in the kingdom Open Tree puts it in.
-const nodes = [...(taxonomy as { nodes: TaxonNode[] }).nodes, ...(augment as { nodes: TaxonNode[] }).nodes];
+const nodes = richNodes((taxonomy as { nodes: TaxonNode[] }).nodes, augment as AugmentDoc<TaxonNode>);
 const L = lineages as unknown as { species: Record<string, number>; taxa: Record<string, [string, string, number | null]> };
 const KINGDOMS = new Set(["Metazoa", "Chloroplastida"]);
 
@@ -36,7 +37,7 @@ describe("kingdoms", () => {
       checked++;
       if (a !== b) wrong.push(`${n.sciName} (${n.common}): tree ${a}, Open Tree ${b}`);
     }
-    expect(checked).toBeGreaterThan(nodes.length / 2);
+    expect(checked).toBeGreaterThan(nodes.filter((n) => n.rank === "species").length / 2);
     expect(wrong).toEqual([]);
   });
 

@@ -25,6 +25,7 @@
 import { createClient } from "@supabase/supabase-js";
 import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, type TaxonNode, type Tree } from "../src/core";
 import { CLADE_COMMON } from "../src/data/cladeNames";
 import { SPECIES_COMMON } from "../src/data/speciesCommon";
@@ -80,7 +81,7 @@ async function main() {
   const tree =
     game === "lineage"
       ? withCommon(baseNodes)
-      : withCommon([...baseNodes, ...(augment as { nodes: TaxonNode[] }).nodes]);
+      : withCommon(richNodes(baseNodes, augment as AugmentDoc<TaxonNode>));
 
   const pa = computePuzzle(game, tree, a);
   const pb = computePuzzle(game, tree, b);

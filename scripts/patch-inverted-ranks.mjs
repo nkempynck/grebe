@@ -21,28 +21,13 @@
 // Branches read the affected pairs differently at the next repin. Mosaic reads it at play time.
 //
 // Run after every step that writes `sepRank`. Idempotent.
-//   node scripts/patch-inverted-ranks.mjs [--dry]
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+//   node scripts/patch-inverted-ranks.mjs [--base] [--dry]
+import { loadRich, modeFromArgs, RANK_ORDER as ORDER } from "./rich-tree.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = resolve(ROOT, "src/data/taxonomy.json");
-const AUG = resolve(ROOT, "src/data/taxonomyAugment.json");
 const dry = process.argv.includes("--dry");
 
-// Same order as check-taxonomy-ranks.mjs, which verifies the result.
-const ORDER = [
-  "domain", "kingdom", "subkingdom", "superphylum", "phylum", "subphylum", "infraphylum",
-  "superclass", "class", "subclass", "infraclass", "subterclass", "cohort", "subcohort",
-  "magnorder", "superorder", "order", "suborder", "infraorder", "parvorder",
-  "superfamily", "family", "subfamily", "tribe", "subtribe",
-  "genus", "subgenus", "species group", "species subgroup", "species", "subspecies",
-];
 
-const base = JSON.parse(readFileSync(BASE, "utf8"));
-const aug = JSON.parse(readFileSync(AUG, "utf8"));
-const all = [...base.nodes, ...aug.nodes];
+const { all, save } = loadRich({ mode: modeFromArgs() });
 const byId = new Map(all.map((n) => [n.id, n]));
 const pos = (n) => { const i = ORDER.indexOf(n?.sepRank ?? n?.rank); return i < 0 ? null : i; };
 
@@ -70,8 +55,7 @@ for (let changed = true; changed; ) {
 console.log(`${dropped.length} separation ranks dropped`);
 for (const d of dropped) console.log(`  ${d}`);
 if (dropped.length && !dry) {
-  writeFileSync(BASE, JSON.stringify(base));
-  writeFileSync(AUG, JSON.stringify(aug));
+  save();
 } else if (dropped.length) {
   console.log("--dry: nothing written");
 }

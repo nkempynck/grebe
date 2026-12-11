@@ -303,7 +303,10 @@ const kinshipResolver: Resolver<"kinship"> = {
   //   family's genera, and no trio; on name days no name word runs through three groups; spider
   //   and amphibian boards sit a step further apart, insect boards half a step. Family bags in
   //   the rich tree resolved. → re-pin un-played future dates.
-  version: 18,
+  // v19 (2026-12-11): no code change. The rich tree is rebuilt from Open Tree's synthesis over
+  //   every species (weak bird placements follow Clements), and joined labels that stopped
+  //   describing their clade are dropped while 43 new ones are added. → re-pin un-played dates.
+  version: 19,
   compute(tree, date) {
     const board = gridBoardFor(tree, date);
     if (!board) return null;
@@ -446,7 +449,8 @@ const branchesResolver: Resolver<"branches"> = {
   //   a group stays away for 30 days instead of 14. → re-pin un-played future dates.
   // v20 (2026-10-05): a returning group shows species not seen in the last 75 days; family bags in
   //   the rich tree resolved. → re-pin un-played future dates.
-  version: 20,
+  // v21 (2026-12-11): no code change; the rich tree is rebuilt (see Kinship v19). → re-pin.
+  version: 21,
   compute(tree, date) {
     const board = branchesBoardFor(tree, date);
     if (!board) return null;

@@ -72,7 +72,17 @@ const KNOWN = {
     // superorders too. Equal ranks nested, both read the same.
     "Acanthomorphata": "superorder (Wikidata) holding Atherinomorphae and Cichlomorphae, also superorders in OTT",
   },
-  augment: {},
+  augment: {
+    // Open Tree's synthetic tree nests these inside the genus above them. Psittacula is
+    // paraphyletic with respect to both (eBird/Clements has since split it); Aloe holds
+    // Aristaloe in the base tree too. The placement is Open Tree's, the rank OTT's.
+    "Tanygnathus": "nested in a paraphyletic Psittacula in the synthetic tree",
+    "Mascarinus": "nested in a paraphyletic Psittacula in the synthetic tree",
+    "Aristaloe": "inside Aloe, as in the base tree",
+    // A legacy augment id with no species left: Open Tree has no Neotamias clade, its species
+    // sit in Tamias. Kept so pinned boards still resolve the label.
+    "Neotamias": "empty legacy node; Open Tree places its species in Tamias",
+  },
   source: {
     // The node is misnamed, not misranked: it holds Tachyglossidae and Ornithorhynchidae, so
     // it is Monotremata, and `order` is right for its contents. Wikidata's superfamily is
@@ -143,15 +153,25 @@ for (const n of injected) {
 
 // ---- AUGMENT ---------------------------------------------------------------------------
 // Read straight from the file rather than through a built tree: this script has no bundler,
-// and the parent ids are enough. Every augment node hangs off a base node.
+// and the parent ids are enough. The rich tree is the base, with the parents in `reparent` and
+// the fields in `override`, plus the augment nodes; those three kinds of node are checked here.
 const augmented = [];
 if (existsSync(AUG)) {
   const augDoc = JSON.parse(readFileSync(AUG, "utf8"));
   const augNodes = augDoc.nodes ?? augDoc;
+  const rp = augDoc.reparent ?? {};
+  const ov = augDoc.override ?? {};
   const all = new Map(byId);
+  for (const id of new Set([...Object.keys(rp), ...Object.keys(ov)])) {
+    if (!all.has(id)) continue;
+    const c = { ...all.get(id) };
+    for (const [k, v] of Object.entries(ov[id] ?? {})) { if (v === null) delete c[k]; else c[k] = v; }
+    if (rp[id]) c.parentId = rp[id];
+    all.set(id, c);
+  }
   for (const n of augNodes) all.set(n.id, n);
   let checked = 0;
-  for (const n of augNodes) {
+  for (const n of [...augNodes, ...[...new Set([...Object.keys(rp), ...Object.keys(ov)])].map((id) => all.get(id)).filter(Boolean)]) {
     const mine = depth.get(n.sepRank ?? n.rank);
     if (mine === undefined) continue;
     checked++;
@@ -166,7 +186,7 @@ if (existsSync(AUG)) {
       break;
     }
   }
-  console.log(`checked ${checked} ranked augment nodes against their attachment points`);
+  console.log(`checked ${checked} ranked augment, reparented and overridden base nodes against their rich parents`);
 } else {
   console.log(`no ${AUG} — skipping the augment check`);
 }

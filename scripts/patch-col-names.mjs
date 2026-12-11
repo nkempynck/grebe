@@ -3,7 +3,7 @@
 // Lepidoptera Index and other catalogues, bird families newer checklists split out. The rule and
 // what is written are in checklist-names.mjs; each name also records which specialist database
 // COL took it from. Runs after patch-ott-names and patch-mdd-names, so an earlier name is kept.
-//   node scripts/patch-col-names.mjs [--dry]
+//   node scripts/patch-col-names.mjs [--base] [--dry]
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";

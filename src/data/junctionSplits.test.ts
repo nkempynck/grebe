@@ -12,11 +12,13 @@
 import { describe, it, expect } from "vitest";
 import taxonomy from "./taxonomy.json";
 import augment from "./taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "./richTree";
 import manifest from "./junctionSplits.json";
 
-interface Node { id: string; sciName?: string; common?: string; rank?: string; parentId?: string | null; ottTaxon?: string; mddTaxon?: string; colTaxon?: string }
-const nodes = [...(taxonomy as { nodes: Node[] }).nodes, ...(augment as { nodes: Node[] }).nodes];
+interface Node { id: string; sciName?: string; common?: string; rank?: string; parentId?: string | null; ottTaxon?: string; mddTaxon?: string; colTaxon?: string; clementsTaxon?: string }
+const nodes = richNodes((taxonomy as { nodes: Node[] }).nodes, augment as AugmentDoc<Node>);
 const byId = new Map(nodes.map((n) => [n.id, n]));
+const baseById = new Map((taxonomy as { nodes: Node[] }).nodes.map((n) => [n.id, n]));
 const genusOf = (sci: string) => sci.split(/\s+/)[0];
 
 /** Every species id at or below a node. */
@@ -41,10 +43,15 @@ describe("junction splits", () => {
     for (const s of manifest.splits) {
       const node = byId.get(s.nodeId);
       expect(node, `${s.label} (${s.nodeId}) missing from the tree`).toBeDefined();
-      expect(node!.parentId, `${s.label} hangs on the wrong junction`).toBe(s.junction);
-      // Unless a naming step (Open Tree, MDD, Catalogue of Life) replaced the label with the
-      // node's exact sourced name.
-      if (!node!.ottTaxon && !node!.mddTaxon && !node!.colTaxon) expect(node!.common).toBe(s.label);
+      // The split is a base-tree patch: it hangs on its junction there. In the rich tree an Open
+      // Tree node only the rich tree has can sit between them.
+      expect(baseById.get(s.nodeId)?.parentId, `${s.label} hangs on the wrong junction`).toBe(s.junction);
+      const above: string[] = [];
+      for (let c = node!.parentId; c; c = byId.get(c)?.parentId) above.push(c);
+      expect(above, `${s.label} is not under its junction in the rich tree`).toContain(s.junction);
+      // Unless a naming step (Open Tree, MDD, eBird/Clements, Catalogue of Life) replaced the
+      // label with the node's exact sourced name.
+      if (!node!.ottTaxon && !node!.mddTaxon && !node!.colTaxon && !node!.clementsTaxon) expect(node!.common).toBe(s.label);
     }
   });
 
@@ -69,6 +76,10 @@ describe("junction splits", () => {
 
   it("labels every genus it actually contains", () => {
     for (const s of manifest.splits) {
+      // A split a naming step gave its exact sourced name is labelled by that name instead
+      // (eBird/Clements' Trichoglossus includes the Eos lories).
+      const node = byId.get(s.nodeId);
+      if (node?.ottTaxon || node?.mddTaxon || node?.colTaxon || node?.clementsTaxon) continue;
       const held = new Set(speciesUnder(s.nodeId).map((n) => genusOf(n.sciName!)));
       for (const g of held) {
         expect(s.genera, `"${s.label}" holds ${g} without saying so`).toContain(g);

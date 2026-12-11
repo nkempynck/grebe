@@ -48,6 +48,9 @@ export interface TaxonNode {
   /** Set when `sciName` was given by scripts/patch-col-names.mjs: the Catalogue of Life taxon
    *  and the specialist database COL took it from ("subfamily Falconinae (ITIS 2026-08-26)"). */
   colTaxon?: string;
+  /** Set when `sciName` was given by scripts/patch-clements-names.mjs: the eBird/Clements taxon
+   *  ("genus Phalacrocorax") whose members in our trees are exactly the species under this node. */
+  clementsTaxon?: string;
   /** Species only: its picture in speciesPhotos.json is a real photograph (not missing, not an
    *  old plate). Kinship deals only these. Set by scripts/patch-photo-flags.mjs. */
   photo?: boolean;

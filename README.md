@@ -210,7 +210,8 @@ to the game comes from how many people read about it, not how often it's recorde
   Wikidata "common name" property (P1843); clade names come from that same Wikidata property, with
   a small hand-curated override table on top. Clades Open Tree leaves unnamed take a name from the
   [Open Tree Taxonomy](https://tree.opentreeoflife.org/about/taxonomy-version), the
-  [Mammal Diversity Database](https://www.mammaldiversity.org) or the
+  [Mammal Diversity Database](https://www.mammaldiversity.org), the
+  [eBird/Clements Checklist](https://www.birds.cornell.edu/clementschecklist/) for birds or the
   [Catalogue of Life](https://www.catalogueoflife.org), only when the species under the clade are
   exactly that taxon's members.
 - **[GBIF](https://www.gbif.org)** supplies only a stable per-species identifier. It's load-bearing
@@ -229,16 +230,27 @@ The tree files are committed, so no build is needed to use them:
 | File | Contents |
 |------|----------|
 | `src/data/taxonomy.json` | The base tree (Lineage, Mosaic). Complete on its own. Build details are in its top-level `provenance` and `counts`. |
-| `src/data/taxonomyAugment.json` | Extra species and genera grafted onto the base (Kinship, Branches). Only meaningful together with the base. |
+| `src/data/taxonomyAugment.json` | What the larger tree (Kinship, Branches) adds to the base: further species and the clades joining them (`nodes`), a new parent for base nodes that now sit below one of those clades (`reparent`), and names that hold for the larger tree only (`override`). Only meaningful together with the base. |
 | `src/data/guessIndex.generated.json` | Taxa outside the base tree, each with a lineage to attach it to the base (guess coverage). |
 
-Both tree files hold a flat `nodes` array, and concatenating them gives the larger tree. There is
-one root (`id: "life"`, `parentId: null`).
+Both tree files hold a flat `nodes` array. The base tree is a subset of the larger one: each base
+node's parent in the base is its nearest ancestor in the larger tree that is also a base node. To
+assemble the larger tree, apply `reparent` and `override` to the base nodes and add the augment's
+nodes. There is one root (`id: "life"`, `parentId: null`).
 
 ```js
 import { readFileSync } from "node:fs";
-const read = (f) => JSON.parse(readFileSync(`src/data/${f}.json`, "utf8")).nodes;
-const nodes = [...read("taxonomy"), ...read("taxonomyAugment")];
+const read = (f) => JSON.parse(readFileSync(`src/data/${f}.json`, "utf8"));
+const base = read("taxonomy").nodes;
+const { nodes: added, reparent = {}, override = {} } = read("taxonomyAugment");
+const nodes = [
+  ...base.map((n) => {
+    const m = { ...n, ...override[n.id], parentId: reparent[n.id] ?? n.parentId };
+    for (const k of Object.keys(m)) if (m[k] === null) delete m[k]; // null removes a field
+    return m;
+  }),
+  ...added,
+];
 const byId = new Map(nodes.map((n) => [n.id, n]));
 
 function lineage(sciName) {
@@ -252,7 +264,7 @@ console.log(lineage("Tursiops truncatus").join(" < "));
 
 | Field | Meaning |
 |-------|---------|
-| `id` | Species: GBIF key (`ott<N>` for the few without one). Clades: `ott<N>` for an Open Tree taxon, `mrcaott<A>ott<B>` for a branch point of the synthetic tree. Augment nodes: `aug<N>`, `augQ<N>`, `auggen_<Genus>`. |
+| `id` | Species: GBIF key (`ott<N>` for the few without one). Clades: `ott<N>` for an Open Tree taxon, `mrcaott<A>ott<B>` for a branch point of the synthetic tree. Augment species: `aug<N>`, `augQ<N>`. Clades kept from earlier augment builds: `auggen_<Genus>` and similar. |
 | `sciName` | Scientific name. Empty on unnamed branch points. |
 | `parentId` | Parent node's id. |
 | `rank` | Taxonomic rank, or `clade` where there is none. |
@@ -261,7 +273,7 @@ console.log(lineage("Tursiops truncatus").join(" < "));
 | `sepRank` | A rank inferred for an otherwise unranked clade. `rank` stays `clade` on these. |
 | `synthetic` | `common` or `sciName` is a label made by joining the contents ("Vicugna & Lama"), not a taxon name. |
 | `wikiTitle` | English Wikipedia article, where the bare name would reach the wrong one. |
-| `ottTaxon` / `mddTaxon` / `colTaxon` | The name came from that source, and which taxon it was. |
+| `ottTaxon` / `mddTaxon` / `clementsTaxon` / `colTaxon` | The name came from that source, and which taxon it was. |
 | `commonSource` | Where a clade's `common` came from. |
 | `extinct`, `photo` | Game flags. |
 
@@ -276,7 +288,9 @@ Limitations:
 Licence: the tree files are distributed under the repository's PolyForm Noncommercial licence,
 which applies to Grebe's own contribution. The data they are derived from keeps its sources'
 terms. Open Tree of Life (where no earlier terms apply), Wikidata and Wikimedia pageviews are
-published under CC0. The Mammal Diversity Database and the Catalogue of Life are CC BY 4.0. Photos
+published under CC0. The Mammal Diversity Database, the eBird/Clements Checklist (as published
+by the Cornell Lab of Ornithology through GBIF/ChecklistBank) and the Catalogue of Life are
+CC BY 4.0. Photos
 in `speciesPhotos.json` are licensed individually by their photographers.
 
 To regenerate the tree, see [scripts/PIPELINE.md](scripts/PIPELINE.md).
@@ -338,9 +352,10 @@ board generator (structure, determinism, difficulty ordering, one-away detection
 - **[GBIF](https://www.gbif.org)**: Global Biodiversity Information Facility; a stable
   per-species identifier keying the tree.
 - **[Open Tree Taxonomy](https://tree.opentreeoflife.org/about/taxonomy-version)**,
-  **[Mammal Diversity Database](https://www.mammaldiversity.org)** (v2.5) and
-  **[Catalogue of Life](https://www.catalogueoflife.org)** (26.9): names for clades Open Tree
-  leaves unnamed.
+  **[Mammal Diversity Database](https://www.mammaldiversity.org)** (v2.5),
+  **[eBird/Clements Checklist](https://www.birds.cornell.edu/clementschecklist/)** (2025, Cornell
+  Lab of Ornithology) and **[Catalogue of Life](https://www.catalogueoflife.org)** (26.9): names
+  for clades Open Tree leaves unnamed.
 - **Fonts**: Bricolage Grotesque, Spectral, and Spline Sans Mono (SIL Open Font License),
   self-hosted and bundled with the app (no CDN).
 

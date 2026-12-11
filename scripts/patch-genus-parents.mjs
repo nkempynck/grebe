@@ -29,6 +29,12 @@ if (!existsSync(CACHE)) {
 const anchors = JSON.parse(readFileSync(CACHE, "utf8")).byGenus;
 const tax = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomy.json"), "utf8"));
 const aug = JSON.parse(readFileSync(AUG, "utf8"));
+// SUPERSEDED by build-rich-tree.mjs, which places every augment species and genus from the
+// synthetic tree. Run on the rich-tree augment, this would move its nodes back onto the base.
+if (aug.reparent) {
+  console.error("✗ the augment is a rich tree (build-rich-tree.mjs); this patch no longer applies");
+  process.exit(1);
+}
 
 const byId = new Map();
 for (const n of tax.nodes) byId.set(n.id, n);

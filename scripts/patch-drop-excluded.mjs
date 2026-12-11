@@ -12,8 +12,10 @@
 // redundant link that still adds a level to tree depth, which Kinship's separation tiers
 // measure. Those get spliced out and their child reparented. Named clades are never
 // collapsed: a name makes a node a candidate group and a potential board label, so removing
-// one would change what the games can field. Child counts are taken over the UNION of both
-// files, since augment nodes graft onto base nodes.
+// one would change what the games can field. Child counts are taken over the BASE only: the
+// base follows assemble's flatten rules on its own, and build-rich-tree.mjs, which runs after
+// this, rebuilds the rich tree and collapses its own nodes the same way. From the augment only
+// the excluded species themselves are removed.
 //
 // Idempotent. Run after finalize-taxonomy.mjs like the other patches.
 // Run: node scripts/patch-drop-excluded.mjs [--dry]
@@ -35,6 +37,7 @@ const isExcluded = (n) => EXCLUDE_SCI.has(n.sciName);
 const removed = [...base.nodes, ...aug.nodes].filter(isExcluded);
 base.nodes = base.nodes.filter((n) => !isExcluded(n));
 aug.nodes = aug.nodes.filter((n) => !isExcluded(n));
+for (const n of removed) if (aug.reparent) delete aug.reparent[n.id];
 for (const n of removed) console.log(`  - ${n.common ?? "(unnamed)"} (${n.sciName}) [${n.id}]`);
 
 // --- 2) splice out unnamed internal nodes left with 0 or 1 child ---
@@ -42,7 +45,7 @@ for (const n of removed) console.log(`  - ${n.common ?? "(unnamed)"} (${n.sciNam
 const named = (n) => Boolean(n.common) || Boolean(n.sciName);
 const collapsed = [];
 for (let pass = 0; pass < 20; pass++) {
-  const all = [...base.nodes, ...aug.nodes];
+  const all = base.nodes;
   const byId = new Map(all.map((n) => [n.id, n]));
   const childCount = new Map();
   for (const n of all) childCount.set(n.parentId, (childCount.get(n.parentId) ?? 0) + 1);
@@ -68,7 +71,7 @@ for (let pass = 0; pass < 20; pass++) {
   }
   for (const id of doomed) collapsed.push(id);
   base.nodes = base.nodes.filter((n) => !doomed.has(n.id));
-  aug.nodes = aug.nodes.filter((n) => !doomed.has(n.id));
+  if (aug.reparent) for (const id of doomed) delete aug.reparent[id];
 }
 
 // --- 3) refresh counts + stamp ---

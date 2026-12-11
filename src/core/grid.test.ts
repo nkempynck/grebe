@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import taxonomy from "../data/taxonomy.json";
 import augment from "../data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../data/richTree";
 import { buildTree } from "./index";
 import { mrca, separationTierOf } from "./tree";
 import { generateGridBoard, checkGridSelection, GRID_GROUPS, GRID_GROUP_SIZE, GRID_TILES } from "./grid";
@@ -10,10 +11,7 @@ const tree = buildTree((taxonomy as { nodes: Nodes }).nodes);
 // The tree the GAME actually plays on: base + the Kinship/Branches augment (see
 // loadRichTree). The weekday difficulty ramp only exists here — on the bare base tree
 // the gradient is flat to slightly inverted — so any test of difficulty must use it.
-const richTree = buildTree([
-  ...(taxonomy as { nodes: Nodes }).nodes,
-  ...(augment as { nodes: Nodes }).nodes,
-]);
+const richTree = buildTree(richNodes((taxonomy as { nodes: Nodes }).nodes, augment as AugmentDoc<Nodes[number]>));
 
 const board = (date: string, tier: number) => {
   const b = generateGridBoard(tree, date, tier);
@@ -96,7 +94,7 @@ describe("generateGridBoard", () => {
       return v.reduce((a, b) => a + b, 0) / v.length;
     };
     expect(meanAt([5, 6, 7])).toBeGreaterThan(meanAt([1, 2, 3]) * 1.1);
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("checkGridSelection", () => {

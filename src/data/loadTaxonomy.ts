@@ -2,6 +2,7 @@ import { buildTree } from "../core/tree";
 import { normalizeName } from "../core/resolve";
 import type { TaxonNode, Tree } from "../core/types";
 import taxonomy from "./taxonomy.json";
+import { richNodes, type AugmentDoc } from "./richTree";
 import { CLADE_COMMON } from "./cladeNames";
 import { SPECIES_COMMON } from "./speciesCommon";
 import { SYNONYMS } from "./synonyms";
@@ -41,8 +42,8 @@ export function loadTree(): Promise<Tree> {
 export function loadRichTree(): Promise<Tree> {
   if (!richCached) {
     richCached = import("./taxonomyAugment.json").then((m) => {
-      const augment = (m.default ?? m) as { nodes: TaxonNode[] };
-      return build([...(taxonomy.nodes as TaxonNode[]), ...augment.nodes]);
+      const augment = (m.default ?? m) as AugmentDoc<TaxonNode>;
+      return build(richNodes(taxonomy.nodes as TaxonNode[], augment));
     });
   }
   return richCached;

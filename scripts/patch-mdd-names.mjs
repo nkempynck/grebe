@@ -3,7 +3,7 @@
 // subfamily, tribe and subtribe (Globicephalinae, Vulpini, Papionini, Ursinae). The rule and what
 // is written are in checklist-names.mjs. Runs after patch-ott-names, so a junction both could
 // name keeps the Open Tree name.
-//   node scripts/patch-mdd-names.mjs [--dry]
+//   node scripts/patch-mdd-names.mjs [--base] [--dry]
 import { applyChecklistNames } from "./checklist-names.mjs";
 
 const isMammal = (n, byId) => {

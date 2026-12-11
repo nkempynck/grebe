@@ -11,14 +11,15 @@ The tree combines four kinds of data:
 - Topology and most clade ranks: the Open Tree of Life synthetic tree.
 - Common names: Wikipedia article titles and the Wikidata property "taxon common name" (P1843).
 - Names for clades that Open Tree leaves unnamed: the Open Tree Taxonomy (OTT), the Mammal
-  Diversity Database (MDD) and the Catalogue of Life (COL).
+  Diversity Database (MDD), the eBird/Clements checklist for birds and the Catalogue of Life
+  (COL).
 
 GBIF keys, taken from Wikidata (P846), serve only as species identifiers.
 
 | Output | Contents |
 |--------|----------|
-| `src/data/taxonomy.json` | The base tree, capped at 3 species per genus and a per-family limit that scales with pageviews. Used by all games. |
-| `src/data/taxonomyAugment.json` | Further species and genera attached to the base tree. Used by Kinship and Branches only. |
+| `src/data/taxonomy.json` | The base tree, capped at 3 species per genus and a per-family limit that scales with pageviews. Used by Lineage and Mosaic. |
+| `src/data/taxonomyAugment.json` | What the rich tree adds to the base tree: further species and the clades that join them, the rich-tree parent of each base node that now sits below one of those clades (`reparent`), and names that hold for the rich tree only (`override`). The rich tree is used by Kinship and Branches. |
 | `src/data/guessIndex.generated.json` | Taxa outside the base tree, each with a lineage for attaching it to the tree. Used to place guesses. |
 
 The selection stages (A and B below) write their results to `sel-*.json` files in
@@ -51,12 +52,16 @@ ranks (`--rank-orders`) and the homonym corrections. The shipped tree has them. 
 
 ```bash
 node scripts/assemble-taxonomy.mjs --rank-orders
-for s in build-names finalize-taxonomy patch-wiki-titles patch-clade-views patch-merged-clades \
-         patch-junction-splits patch-drop-excluded patch-extinct patch-ott-names patch-mdd-names \
-         patch-col-names patch-seprank-homonyms patch-inverted-ranks patch-clade-common \
-         patch-photo-flags stamp-snapshot check-taxonomy-ranks; do
+for s in build-names finalize-taxonomy patch-wiki-titles patch-junction-splits patch-drop-excluded \
+         patch-extinct; do
   node "scripts/$s.mjs"
 done
+npm run name:base
+node scripts/patch-seprank-homonyms.mjs
+node scripts/patch-inverted-ranks.mjs --base
+node scripts/build-rich-tree.mjs
+npm run name:rich && npm run name:rich
+for s in patch-photo-flags stamp-snapshot check-taxonomy-ranks; do node "scripts/$s.mjs"; done
 ```
 
 `patch-seprank-homonyms` and `check-taxonomy-ranks` can exit with status 1 when an entry needs
@@ -64,8 +69,9 @@ review. In the test below both did, and the remaining steps ran normally.
 
 ### Differences from the shipped tree
 
-The commands above were tested on 2026-11-09 from a clean clone of commit 5861aa0. The result was
-compared with the committed files:
+The commands above, in the form they had before the rich-tree step was added (2026-12), were
+tested on 2026-11-09 from a clean clone of commit 5861aa0. The result was compared with the
+committed files:
 
 | Compared | Result |
 |----------|--------|
@@ -97,7 +103,7 @@ The remaining `sepRank`, `cladeViews`, `wikiTitle` and clade `common` difference
 traced individually.
 
 Joined labels are the names of Kinship groups, so a rebuild should be compared with the existing
-tree before it replaces it.
+tree before it replaces it. Puzzles already pinned keep their group names: each pin stores them.
 
 ## Stages
 
@@ -126,7 +132,10 @@ species selection.
 
 ### C. Build chain
 
-`npm run build:taxonomy` runs these steps in order.
+`npm run build:taxonomy` runs these steps in order. Steps 8 and 10 each run the naming steps listed
+below the table, first on the base tree (`npm run name:base`), then on the rich tree
+(`npm run name:rich`). The rich-tree pass runs twice: a name one step removes from the rich tree
+can let an earlier step name the node, and a second pass leaves the result unchanged.
 
 | # | Script | Queries | Function |
 |---|--------|---------|----------|
@@ -134,19 +143,28 @@ species selection.
 | 2 | `build-names.mjs` | Wikidata | Species: Wikipedia title, otherwise P1843. Clades: P1843. Entries in `common-name-overrides.mjs` take precedence. |
 | 3 | `finalize-taxonomy.mjs` | Open Tree | Writes `taxonomy.json` with provenance and scopes. |
 | 4 | `patch-wiki-titles.mjs` | Wikidata | Sets the Wikipedia article for clades, matched on OTT id. |
-| 5 | `patch-clade-views.mjs` | | Copies pageviews onto clades, matched on scientific name. |
-| 6 | `patch-merged-clades.mjs` | | Labels small unnamed clades by joining the names of their parts. |
-| 7 | `patch-junction-splits.mjs` | | Adds named sub-clades at unnamed junctions, from `sel-junction-splits.json`. |
-| 8 | `patch-drop-excluded.mjs` | | Removes entries in `exclude-taxa.mjs`. |
-| 9 | `patch-extinct.mjs` | | Flags species listed in `extinct-taxa.json`. |
-| 10 | `patch-ott-names.mjs` | | Names a clade from `ott-lineages.json` when its species are exactly the members of an OTT taxon. |
-| 11 | `patch-mdd-names.mjs` | | The same test for mammals, from `mdd-ranks.json`. |
-| 12 | `patch-col-names.mjs` | | The same test for other groups, from `col-ranks.json`. |
-| 13 | `patch-inverted-ranks.mjs` | | Removes a `sepRank` that is broader than a rank above it. |
-| 14 | `patch-clade-common.mjs` | | Adds English names to clades that have only a Latin name, from `clade-names.json`. |
-| 15 | `patch-photo-flags.mjs` | | Sets `photo` on species with a photograph in `speciesPhotos.json`. |
-| 16 | `stamp-snapshot.mjs` | | Records counts and the data date. |
-| 17 | `check-taxonomy-ranks.mjs` | Wikidata | Checks injected ranks. Reports only. |
+| 5 | `patch-junction-splits.mjs` | | Adds named sub-clades at unnamed junctions of the base tree, from `sel-junction-splits.json`. |
+| 6 | `patch-drop-excluded.mjs` | | Removes entries in `exclude-taxa.mjs`. |
+| 7 | `patch-extinct.mjs` | | Flags species listed in `extinct-taxa.json`. |
+| 8 | naming, base tree | | See below. |
+| 9 | `build-rich-tree.mjs` | | Builds the rich tree from the synthetic tree over every base and augment species. See E. |
+| 10 | naming, rich tree | | See below. |
+| 11 | `patch-photo-flags.mjs` | | Sets `photo` on species with a photograph in `speciesPhotos.json`. |
+| 12 | `stamp-snapshot.mjs` | | Records counts and the data date. |
+| 13 | `check-taxonomy-ranks.mjs` | Wikidata | Checks injected ranks. Reports only. |
+
+The naming steps, in order:
+
+| Script | Function |
+|--------|----------|
+| `patch-ott-names.mjs` | Names a clade from `ott-lineages.json` when its species are exactly the members of an OTT taxon. |
+| `patch-mdd-names.mjs` | The same test for mammals, from `mdd-ranks.json`. |
+| `patch-clements-names.mjs` | The same test for birds, from `clements-ranks.json`. |
+| `patch-col-names.mjs` | The same test for other groups, from `col-ranks.json`. |
+| `patch-inverted-ranks.mjs` | Removes a `sepRank` that is broader than a rank above it. |
+| `patch-clade-common.mjs` | Adds English names to clades that have only a Latin name, from `clade-names.json`. |
+| `patch-merged-clades.mjs` | Rich tree only. Labels small unnamed clades by joining the names of their parts, and rebuilds an existing label when the parts below it have changed. A label whose parts no longer make a 2 or 3 part label is dropped. |
+| `patch-clade-views.mjs` | Copies pageviews onto clades, matched on scientific name. |
 
 Not in the chain: `patch-seprank-homonyms.mjs`, and `patch-order-sepranks.mjs`, which applies the
 `--rank-orders` logic to an existing tree.
@@ -161,6 +179,7 @@ its source.
 | `pull-ott-lineages.mjs` | `scripts/ott-lineages.json` | Open Tree Taxonomy |
 | `pull-mdd.mjs` | `scripts/mdd-ranks.json` | Mammal Diversity Database, at a pinned commit |
 | `pull-col.mjs` | `scripts/col-ranks.json` | Catalogue of Life, through ChecklistBank |
+| `pull-clements.mjs` | `scripts/clements-ranks.json` | eBird/Clements Checklist, through ChecklistBank (dataset 2013, CC BY 4.0, Cornell Lab of Ornithology) |
 | `pull-clade-names.mjs` | `scripts/clade-names.json` | Wikipedia and Wikidata. Requires the `WIKIMEDIA_CONTACT` environment variable. |
 | `pull-extinct.mjs` | `scripts/extinct-taxa.json` | Wikidata |
 | `pull-inat-photos.mjs` | `src/data/speciesPhotos.json` | iNaturalist |
@@ -169,20 +188,39 @@ These scripts write caches that are included in the release: `pull-junction-spli
 `resolve-family-orders.mjs`, `pull-family-anchors.mjs`, `pull-genus-anchors.mjs`,
 `pull-pool-names.mjs`.
 
-### E. Augment
-
-The build chain reads the committed `taxonomyAugment.json` and does not regenerate it. To
-regenerate it, run `build-augment.mjs`, then `patch-clade-views.mjs`, since the augment also
-carries `cladeViews`.
+### E. Augment and rich tree
 
 The augment exists because the base set allows at most 3 species per genus and a Kinship group
-needs 4. Species are attached to existing base nodes, so the two files cannot assign different ids
-to one clade. Two rules apply:
+needs 4. `build-augment.mjs` chooses the further species. `build-rich-tree.mjs` then decides where
+they sit, and is step 9 of the build chain.
 
-- No new genus node is created for a genus that already has species in the base tree. Some genera
-  are not monophyletic in the topology (*Bison* falls inside *Bos*), so the base tree has no node
-  for them, and their remaining species are attached where their relatives are.
-- No new node is created with a name already present in the base tree.
+The rich tree is built the same way as the base tree: the Open Tree synthetic tree over every base
+and augment species, flattened with the rules of `assemble-taxonomy.mjs`. The base tree is then
+exactly a subset of it: the base parent of every base node is its nearest ancestor in the rich
+tree that is also a base node (`src/data/richTree.test.ts`). `taxonomyAugment.json` stores only
+what the rich tree adds, and `src/data/richTree.ts` (`scripts/rich-tree.mjs` for build scripts)
+assembles it.
+
+Further rules:
+
+- Open Tree attaches a species without phylogenetic data at the level its taxonomy allows, which
+  can be far above its genus. An augment species placed above a clade that holds most of its genus
+  and nothing else is moved into that clade. Birds use their eBird/Clements genus, then family.
+- A species missing from the synthetic tree is placed with its genus, or otherwise where it was.
+- Clade ids of earlier augments are kept, because stored puzzles refer to them. A former augment
+  genus takes over the node that now holds its species, or the Open Tree node of the same name;
+  failing both, it remains as an empty node.
+- A clade new to the rich tree loses an Open Tree name that another node already carries, and a
+  genus name that fewer than half of its species carry. Its Open Tree rank is kept only when it
+  is narrower than the nearest ranked node above it.
+
+Each tree is named by its own species. A name is exact when the species under the node are
+exactly the tree's species in that taxon, and the two trees hold different species: *Vulpini* is
+exactly the base tree's foxes, while in the rich tree Open Tree places the Tibetan fox outside that
+node. The naming steps therefore run once on each tree. On the rich tree they write names for base
+nodes into `override`, keep a base name that remains true for the rich tree's species, and drop
+from the rich tree a base name that is false there (it holds a species its source places outside
+the taxon).
 
 ### F. Guess index
 
@@ -224,3 +262,6 @@ species, which underrates groups mainly known by the group name, such as clownfi
 - `build-augment.mjs` requires a two-part species name, so hybrids such as the garden strawberry
   are excluded.
 - `migrate-augment-ids.mjs` is no longer needed and can be deleted.
+- `patch-genus-parents.mjs`, `pull-augment-anchors.mjs` and `pull-junction-splits.mjs` placed or
+  searched augment species on the earlier, grafted augment. `build-rich-tree.mjs` supersedes them,
+  and they exit when the augment is a rich tree.

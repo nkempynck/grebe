@@ -10,27 +10,24 @@
 // taken, so a rerun gives the same answer. Each name records `commonSource` ("Wikipedia title" or
 // "Wikidata"); a rerun clears those first, so it is idempotent. CLADE_COMMON (src/data/cladeNames.ts) still wins at
 // load time over whatever is written here.
-//   node scripts/patch-clade-common.mjs [--dry] [--list N]
-import { readFileSync, writeFileSync } from "node:fs";
+//   node scripts/patch-clade-common.mjs [--base] [--dry] [--list N]
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { loadRich, modeFromArgs } from "./rich-tree.mjs";
 import { cleanCladeName } from "./clean-common.mjs";
 import { ottOf } from "./pull-clade-names.mjs";
 import pluralize from "pluralize";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = resolve(ROOT, "src/data/taxonomy.json");
-const AUG = resolve(ROOT, "src/data/taxonomyAugment.json");
 const dry = process.argv.includes("--dry");
 const listN = Number(process.argv[process.argv.indexOf("--list") + 1]) || 0;
 
-const base = JSON.parse(readFileSync(BASE, "utf8"));
-const aug = JSON.parse(readFileSync(AUG, "utf8"));
+const { all, save, isBaseName } = loadRich({ mode: modeFromArgs() });
 const snap = JSON.parse(readFileSync(resolve(ROOT, "scripts/clade-names.json"), "utf8"));
-const all = [...base.nodes, ...aug.nodes];
 
 let cleared = 0;
-for (const n of all) if (n.commonSource) { delete n.common; delete n.commonSource; cleared++; }
+for (const n of all) if (n.commonSource && !isBaseName(n)) { delete n.common; delete n.commonSource; cleared++; }
 
 // A Wikipedia title is only a vernacular if it is not itself a scientific name: Wikipedia files
 // some groups under a synonym or a parent taxon, and those must not pass as English.
@@ -86,10 +83,14 @@ const plural = (name) => {
 // makes a typed guess ambiguous or reads twice down one branch: the plant Strelitzia is already
 // "Bird-of-paradise", a goatfish already "Mullet", the family Trichechidae already "Manatee".
 const byId = new Map(all.map((n) => [n.id, n]));
+// An empty node (an emptied earlier augment clade, kept so stored puzzles resolve) is no group and
+// appears in no game's tree: it keeps its name but neither blocks nor is blocked by another's.
+const hasKids = new Set(all.map((n) => n.parentId));
+const isEmpty = (n) => n.rank !== "species" && !hasKids.has(n.id);
 const holders = new Map(); // lower-cased name -> nodes already carrying it
-for (const n of all) if (n.common) (holders.get(n.common.toLowerCase()) ?? holders.set(n.common.toLowerCase(), []).get(n.common.toLowerCase())).push(n);
+for (const n of all) if (n.common && !isEmpty(n)) (holders.get(n.common.toLowerCase()) ?? holders.set(n.common.toLowerCase(), []).get(n.common.toLowerCase())).push(n);
 const inside = (id, clade) => { for (let c = byId.get(id)?.parentId; c; c = byId.get(c)?.parentId) if (c === clade) return true; return false; };
-const clashes = (n, name) => (holders.get(name.toLowerCase()) ?? []).some((o) => o.id !== n.id && !(o.rank === "species" && inside(o.id, n.id)));
+const clashes = (n, name) => !isEmpty(n) && (holders.get(name.toLowerCase()) ?? []).some((o) => o.id !== n.id && !(o.rank === "species" && inside(o.id, n.id)));
 let skipped = 0;
 
 // The article title first: it is the name the English-speaking world files the group under
@@ -103,7 +104,7 @@ for (const n of all) {
   if (!found || found.includes(",")) continue; // "Lacewings, Mantidflies" is a list, not a name
   const name = plural(found);
   if (clashes(n, name)) { skipped++; continue; }
-  (holders.get(name.toLowerCase()) ?? holders.set(name.toLowerCase(), []).get(name.toLowerCase())).push(n);
+  if (!isEmpty(n)) (holders.get(name.toLowerCase()) ?? holders.set(name.toLowerCase(), []).get(name.toLowerCase())).push(n);
   n.common = name;
   n.commonSource = t ? "Wikipedia title" : "Wikidata";
   via[n.commonSource]++;
@@ -117,7 +118,7 @@ const checked = JSON.parse(readFileSync(resolve(scriptsDir, "clade-names-checked
 const hasAncestor = (n, sci) => { for (let c = n.parentId; c; c = byId.get(c)?.parentId) if (byId.get(c)?.sciName === sci) return true; return false; };
 const checkedReport = { named: 0, alreadyNamed: [], clash: [], missing: [], ambiguous: [] };
 for (const { sci, name, under } of checked) {
-  const hits = all.filter((n) => n.sciName === sci && n.rank !== "species" && !n.synthetic && (!under || hasAncestor(n, under)));
+  const hits = all.filter((n) => n.sciName === sci && n.rank !== "species" && !n.synthetic && !isEmpty(n) && (!under || hasAncestor(n, under)));
   if (!hits.length) { checkedReport.missing.push(sci); continue; }
   if (hits.length > 1) { checkedReport.ambiguous.push(sci); continue; }
   const n = hits[0];
@@ -136,6 +137,5 @@ console.log(`snapshot ${snap.fetched}: ${named.length} Latin-only clades get an 
 if (listN) for (const n of [...named].sort((a, b) => (b.cladeViews ?? 0) - (a.cladeViews ?? 0)).slice(0, listN)) console.log(`  ${n.sciName} -> ${n.common}  [${n.commonSource}]`);
 if (process.argv.includes("--plurals")) console.log(named.map((n) => n.common).sort().join(" | "));
 if (!dry) {
-  writeFileSync(BASE, JSON.stringify(base));
-  writeFileSync(AUG, JSON.stringify(aug));
+  save();
 }

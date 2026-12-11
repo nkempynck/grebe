@@ -18,6 +18,7 @@
 import { createClient } from "@supabase/supabase-js";
 import taxonomy from "../src/data/taxonomy.json";
 import augment from "../src/data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../src/data/richTree";
 import { buildTree, DAILY_EPOCH, type TaxonNode, type Tree } from "../src/core";
 import { kinshipBand, kinshipPairSeparation } from "../src/core/grid";
 import { CLADE_COMMON } from "../src/data/cladeNames";
@@ -43,10 +44,7 @@ const withCommon = (nodes: TaxonNode[]): Tree =>
     const fixed = n.rank === "species" ? SPECIES_COMMON[n.sciName] : CLADE_COMMON[n.sciName];
     return fixed ? { ...n, common: fixed } : n;
   }));
-const tree = withCommon([
-  ...(taxonomy as { nodes: TaxonNode[] }).nodes,
-  ...(augment as { nodes: TaxonNode[] }).nodes,
-]);
+const tree = withCommon(richNodes((taxonomy as { nodes: TaxonNode[] }).nodes, augment as AugmentDoc<TaxonNode>));
 const label = (id: string) => tree.byId.get(id)?.common || tree.byId.get(id)?.sciName || id;
 const isAncestor = (a: string, b: string): boolean => {
   for (let c: string | null | undefined = tree.byId.get(b)?.parentId; c; c = tree.byId.get(c)?.parentId)

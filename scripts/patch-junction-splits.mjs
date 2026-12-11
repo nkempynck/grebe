@@ -25,8 +25,13 @@
 // Re-run after finalize-taxonomy.mjs, like patch-clade-views.mjs — finalize rebuilds
 // taxonomy.json from sel-nodes-named.json and knows nothing about this.
 //   node scripts/patch-junction-splits.mjs [--dry]
+//
+// BASE ONLY. The splits are inserted into the base tree. The augment is read for its species
+// names (gate 4 covers every species any game displays) but not changed: build-rich-tree.mjs,
+// which runs after this, places augment species from the synthetic tree, where the split
+// nodes are Open Tree nodes in their own right.
 //   reads:  src/data/{taxonomy,taxonomyAugment}.json, node_modules/.cache/sel-junction-splits.json
-//   writes: src/data/{taxonomy,taxonomyAugment}.json, src/data/junctionSplits.json (manifest)
+//   writes: src/data/taxonomy.json, src/data/junctionSplits.json (manifest)
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -49,8 +54,7 @@ const tax = JSON.parse(readFileSync(TAX, "utf8"));
 const aug = JSON.parse(readFileSync(AUG, "utf8"));
 
 const all = [...tax.nodes, ...aug.nodes];
-const byId = new Map();
-for (const n of all) if (!byId.has(n.id)) byId.set(n.id, n);
+const byId = new Map(tax.nodes.map((n) => [n.id, n]));
 const genusOf = (sci) => sci.split(/\s+/)[0];
 const displayedByGenus = new Map();
 for (const n of all) {
@@ -122,12 +126,10 @@ if (dry) process.exit(0);
 const wantIds = new Map();
 for (const a of accepted) for (const sci of a.species) wantIds.set(sci, a.nodeId);
 let moved = 0;
-for (const file of [tax, aug]) {
-  for (const n of file.nodes) {
-    if (n.rank !== "species" || !n.sciName) continue;
-    const target = wantIds.get(n.sciName);
-    if (target && n.parentId !== target) { n.parentId = target; moved++; }
-  }
+for (const n of tax.nodes) {
+  if (n.rank !== "species" || !n.sciName) continue;
+  const target = wantIds.get(n.sciName);
+  if (target && n.parentId !== target) { n.parentId = target; moved++; }
 }
 const fresh = accepted.filter((a) => !byId.has(a.nodeId));
 // sciName:"" is deliberate and load-bearing: every unnamed junction in the tree carries it,
@@ -151,7 +153,6 @@ for (const a of accepted) {
 }
 tax.junctionSplitsPatchedAt = new Date().toISOString();
 writeFileSync(TAX, JSON.stringify(tax));
-writeFileSync(AUG, JSON.stringify(aug));
 writeFileSync(MANIFEST, JSON.stringify({ generatedAt: new Date().toISOString(), splits: accepted.map(({ nodeId, junction, label, genera }) => ({ nodeId, junction, label, genera })) }, null, 2) + "\n");
 console.log(`✓ ${fresh.length} nodes inserted, ${accepted.length - fresh.length} already present, ${moved} species re-parented`);
-console.log(`  wrote ${TAX}, ${AUG}, ${MANIFEST}`);
+console.log(`  wrote ${TAX}, ${MANIFEST}`);

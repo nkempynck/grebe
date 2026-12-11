@@ -17,21 +17,18 @@
 // and `ottTaxon` as provenance. A made-up Kinship label it replaces stops being `synthetic`.
 //
 // Run after patch-drop-excluded (it needs the final topology). Idempotent.
-//   node scripts/patch-ott-names.mjs [--dry]
-import { readFileSync, writeFileSync } from "node:fs";
+//   node scripts/patch-ott-names.mjs [--base] [--dry]
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { loadRich, modeFromArgs } from "./rich-tree.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = resolve(ROOT, "src/data/taxonomy.json");
-const AUG = resolve(ROOT, "src/data/taxonomyAugment.json");
 const LIN = resolve(ROOT, "scripts/ott-lineages.json");
 const dry = process.argv.includes("--dry");
 
-const base = JSON.parse(readFileSync(BASE, "utf8"));
-const aug = JSON.parse(readFileSync(AUG, "utf8"));
+const { meta, all, save, isBaseName } = loadRich({ mode: modeFromArgs() });
 const ott = JSON.parse(readFileSync(LIN, "utf8"));
-const all = [...base.nodes, ...aug.nodes];
 const byId = new Map(all.map((n) => [n.id, n]));
 const kids = new Map();
 for (const n of all) if (n.parentId != null) (kids.get(n.parentId) ?? kids.set(n.parentId, []).get(n.parentId)).push(n.id);
@@ -76,11 +73,24 @@ const depth = (id) => { let d = 0; for (let x = id; x; x = byId.get(x)?.parentId
 const MAIN = new Set(["kingdom", "phylum", "class", "order", "family", "genus"]);
 const tier = (rank) => (MAIN.has(rank) ? 0 : rank && rank !== "no rank" ? 1 : 2);
 const LATIN_WORD = /^[A-Z][a-z]+$/;
-const usedNames = new Set(all.filter((n) => n.sciName && !n.synthetic && !n.ottTaxon).map((n) => n.sciName));
+// A node with no species below it (an emptied earlier augment clade, kept so stored puzzles
+// resolve) can be no group and appears in no game's tree, so its name does not block one.
+const usedNames = new Set(all.filter((n) => n.sciName && !n.synthetic && !n.ottTaxon && under(n.id).length).map((n) => n.sciName));
 
 // Clear what an earlier run wrote, so a rerun recomputes from scratch.
 let cleared = 0;
-for (const n of all) if (n.ottTaxon) { n.sciName = ""; delete n.sepRank; delete n.ottTaxon; cleared++; }
+for (const n of all) if (n.ottTaxon && !isBaseName(n)) { n.sciName = ""; delete n.sepRank; delete n.ottTaxon; cleared++; }
+// A name the base file gives is exact for the base tree's species. In the rich tree Open Tree can
+// place a species of another taxon under the same node (Batagur under Geoemydinae); there the
+// name is false, so the rich tree drops it (an override; the base keeps it). A species OTT
+// cannot classify does not count against it.
+let falseInRich = 0;
+for (const n of all) {
+  if (!n.ottTaxon || !isBaseName(n)) continue;
+  const t = n.ottTaxon.replace(/^ott/, "");
+  const outsider = under(n.id).some((id) => { const lin = linBySci.get(byId.get(id).sciName); return lin && !lin.includes(t); });
+  if (outsider) { console.log(`  rich tree: ${n.sciName} dropped, it holds a species OTT puts outside it`); n.sciName = ""; delete n.sepRank; delete n.ottTaxon; falseInRich++; }
+}
 
 // An English name from patch-clade-common (`commonSource`) was derived from the Latin name being
 // recomputed here, so it does not count: otherwise every rerun would drop those names.
@@ -169,8 +179,7 @@ console.log(`OTT ${ott.source}: ${byTaxon.size} clades named (${replacedSyntheti
   `${noLineage} skipped for an unclassified species${cleared ? `, ${cleared} earlier names recomputed` : ""}`);
 console.log(`  by rank: ${Object.entries(ranks).sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(", ")}`);
 if (!dry) {
-  base.ottNamesPatchedAt = new Date().toISOString();
-  base.ottNamesSource = ott.source;
-  writeFileSync(BASE, JSON.stringify(base));
-  writeFileSync(AUG, JSON.stringify(aug));
+  meta.ottNamesPatchedAt = new Date().toISOString();
+  meta.ottNamesSource = ott.source;
+  save();
 }

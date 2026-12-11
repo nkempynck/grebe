@@ -38,18 +38,19 @@
 // 140 today. Harmless, and the fix is to move that override into the baked data.
 //
 // Run AFTER finalize, like patch-wiki-titles and patch-clade-views. Idempotent.
+//   node scripts/patch-merged-clades.mjs [--base] [--dry] [--refresh-only]
 import fs from "node:fs";
+import { loadRich, modeFromArgs } from "./rich-tree.mjs";
 
-const TAXONOMY = "src/data/taxonomy.json";
-const AUGMENT = "src/data/taxonomyAugment.json";
+const dry = process.argv.includes("--dry");
+// --refresh-only rebuilds existing labels (below) and names no new clade.
+const refreshOnly = process.argv.includes("--refresh-only");
 // Mirrors MIN/MAX_THEME_LEAVES and MIN_BOARD_FAME in core/grid.ts.
 const MIN_LEAVES = 4, MAX_LEAVES = 25, MIN_FAME = 2000;
 // Two or three parts reads as a category; more is a list.
 const MIN_PARTS = 2, MAX_PARTS = 3;
 
-const doc = JSON.parse(fs.readFileSync(TAXONOMY, "utf8"));
-const augDoc = fs.existsSync(AUGMENT) ? JSON.parse(fs.readFileSync(AUGMENT, "utf8")) : { nodes: [] };
-const all = [...doc.nodes, ...augDoc.nodes];
+const { all, save, mode } = loadRich({ mode: modeFromArgs() });
 const byId = new Map(all.map((n) => [n.id, n]));
 const kids = new Map();
 for (const n of all) {
@@ -89,6 +90,39 @@ const hasThemeBelow = (id) => (kids.get(id) ?? []).some((c) => isTheme(c) || has
 // scientific name never contains " & ", so that test cannot catch a real taxon.
 for (const n of all) if (n.sciName?.includes(" & ")) n.synthetic = true;
 
+// The parts a label is built from: each child's label, looking through unlabelled children.
+const partsOf = (id) => {
+  const parts = [];
+  const walk = (x) => {
+    for (const c of kids.get(x) ?? []) {
+      const l = labelOf(c);
+      if (l) parts.push(l);
+      else walk(c);
+    }
+  };
+  walk(id);
+  return [...new Set(parts)];
+};
+
+// REFRESH. A label lists the parts its node held when it was named. When the tree below changes
+// (the rich tree's own clades, a new augment species), so can the parts: "Erythrura & Amandava"
+// came to hold Estrilda. Such a label is rebuilt from the current children when they still make
+// a 2-3 part label. Otherwise it is dropped, since it no longer names what is under it: a board
+// that already showed it keeps it, because pins record their group names (FrozenMeaning in
+// src/data/pinnedPuzzles.ts). A base label dropped in rich mode stays in the base tree.
+let refreshed = 0;
+const stale = [];
+for (const n of all) {
+  if (!n.synthetic || !n.sciName?.includes(" & ")) continue;
+  const now = partsOf(n.id);
+  const was = new Set(n.sciName.split(" & "));
+  if (now.join(" & ") === n.sciName || (now.length === was.size && now.every((x) => was.has(x)))) continue;
+  if (now.length >= MIN_PARTS && now.length <= MAX_PARTS && !now.some((x) => x === n.sciName)) { n.sciName = now.join(" & "); refreshed++; }
+  else { stale.push(`${n.sciName} [${n.id}]: now ${now.length} parts`); n.sciName = ""; delete n.synthetic; }
+}
+console.log(`joined labels rebuilt from their current parts: ${refreshed}; dropped, their parts no longer make a label: ${stale.length}`);
+for (const x of stale) console.log(`  dropped: ${x}`);
+
 let anon = 0, tooDim = 0, unsafe = 0, unlabelable = 0, nested = 0;
 const candidates = [];
 for (const n of all) {
@@ -99,16 +133,7 @@ for (const n of all) {
   if (recog(n.id) < MIN_FAME) { tooDim++; continue; }
   // The whole point: only where naming this node cannot cost a finer group.
   if (hasThemeBelow(n.id)) { unsafe++; continue; }
-  const parts = [];
-  const walk = (id) => {
-    for (const c of kids.get(id) ?? []) {
-      const l = labelOf(c);
-      if (l) parts.push(l);
-      else walk(c);
-    }
-  };
-  walk(n.id);
-  const clean = [...new Set(parts)];
+  const clean = partsOf(n.id);
   if (clean.length < MIN_PARTS || clean.length > MAX_PARTS) { unlabelable++; continue; }
   candidates.push({ id: n.id, label: clean.join(" & "), k });
 }
@@ -118,7 +143,7 @@ for (const n of all) {
 const depth = (id) => { let d = 0; for (let x = id; x; x = byId.get(x)?.parentId) d++; return d; };
 const claimed = new Set();
 const applied = [];
-for (const c of [...candidates].sort((a, b) => depth(b.id) - depth(a.id))) {
+for (const c of refreshOnly ? [] : [...candidates].sort((a, b) => depth(b.id) - depth(a.id))) {
   const ls = leavesUnder(c.id);
   if (ls.some((l) => claimed.has(l))) { nested++; continue; }
   for (const l of ls) claimed.add(l);
@@ -135,12 +160,9 @@ console.log(`  nested inside another candidate:    ${nested}`);
 console.log(`  NAMED:                              ${applied.length}`);
 console.log(`\n${applied.slice(0, 20).map((c) => `  ${c.label} (${c.k} spp)`).join("\n")}`);
 
-const inBase = new Set(doc.nodes.map((n) => n.id));
-const touchedAug = all.some((n) => n.synthetic && !inBase.has(n.id));
-fs.writeFileSync(TAXONOMY, JSON.stringify(doc));
-console.log(`\npatched ${TAXONOMY}`);
-if (touchedAug) {
-  fs.writeFileSync(AUGMENT, JSON.stringify(augDoc));
-  console.log(`patched ${AUGMENT}`);
+if (dry) console.log("\n--dry: nothing written");
+else {
+  save();
+  console.log(`\npatched ${mode === "base" ? "src/data/taxonomy.json" : "src/data/taxonomyAugment.json"}`);
+  fs.writeFileSync("node_modules/.cache/merged-clade-labels.json", JSON.stringify(Object.fromEntries(applied.map((c) => [c.id, c.label]))));
 }
-fs.writeFileSync("node_modules/.cache/merged-clade-labels.json", JSON.stringify(Object.fromEntries(applied.map((c) => [c.id, c.label]))));

@@ -11,15 +11,13 @@
 import { describe, it, expect, afterEach } from "vitest";
 import taxonomy from "../data/taxonomy.json";
 import augment from "../data/taxonomyAugment.json";
+import { richNodes, type AugmentDoc } from "../data/richTree";
 import { buildTree } from "./index";
 import { generateGridBoard, setServedGridHistory, type ServedGridDay } from "./grid";
 import { generateBranchesBoard, setServedBranchesHistory } from "./branches";
 
 type Nodes = Parameters<typeof buildTree>[0];
-const richTree = buildTree([
-  ...(taxonomy as { nodes: Nodes }).nodes,
-  ...(augment as { nodes: Nodes }).nodes,
-]);
+const richTree = buildTree(richNodes((taxonomy as { nodes: Nodes }).nodes, augment as AugmentDoc<Nodes[number]>));
 
 const DAY = "2026-09-10";
 const groupsOf = (d: string) => generateGridBoard(richTree, d, 4)?.groups.map((g) => g.cladeId).sort() ?? [];

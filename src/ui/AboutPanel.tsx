@@ -274,7 +274,9 @@ export function AboutPanel({ focus }: { focus?: string | null }) {
           <a href="https://tree.opentreeoflife.org/about/taxonomy-version" target="_blank" rel="noreferrer">Open
           Tree Taxonomy</a>, from the{" "}
           <a href="https://www.mammaldiversity.org" target="_blank" rel="noreferrer">Mammal Diversity
-          Database</a> for mammals, and from the{" "}
+          Database</a> for mammals, from the{" "}
+          <a href="https://www.birds.cornell.edu/clementschecklist/" target="_blank" rel="noreferrer">eBird/Clements
+          Checklist</a> of the Cornell Lab of Ornithology for birds, and from the{" "}
           <a href="https://www.catalogueoflife.org" target="_blank" rel="noreferrer">Catalogue of
           Life</a> for everything else, which gathers specialist databases such as the Reptile
           Database, FishBase and ITIS. A branch whose species match no group exactly stays unnamed.
@@ -326,9 +328,9 @@ export function AboutPanel({ focus }: { focus?: string | null }) {
         <li>
           <b>Name everything.</b> Give each species its everyday name from its Wikipedia title,
           falling back to Wikidata, and the groups their English names the same way. Name the
-          unnamed branches from the Open Tree Taxonomy, the Mammal Diversity Database and the
-          Catalogue of Life, but only where a group's members are exactly the species on that
-          branch.
+          unnamed branches from the Open Tree Taxonomy, the Mammal Diversity Database, the
+          eBird/Clements Checklist and the Catalogue of Life, but only where a group's members are
+          exactly the species on that branch.
         </li>
         <li>
           <b>Find a picture.</b> Match each species to its iNaturalist page and keep the Creative
@@ -397,11 +399,12 @@ export function AboutPanel({ focus }: { focus?: string | null }) {
       <p className="about-foot">
         Data updated {updated || "—"} · species selected by Wikipedia readership, names from
         Wikipedia &amp; Wikidata, topology &amp; ranks from Open Tree of Life, group names also from
-        the Mammal Diversity Database and the Catalogue of Life.
+        the Mammal Diversity Database, the eBird/Clements Checklist and the Catalogue of Life.
         Sources: <a href="https://www.wikipedia.org" target="_blank" rel="noreferrer">wikipedia.org</a> ·{" "}
         <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">wikidata.org</a> ·{" "}
         <a href="https://tree.opentreeoflife.org" target="_blank" rel="noreferrer">tree.opentreeoflife.org</a> ·{" "}
         <a href="https://www.mammaldiversity.org" target="_blank" rel="noreferrer">mammaldiversity.org</a> ·{" "}
+        <a href="https://www.birds.cornell.edu/clementschecklist/" target="_blank" rel="noreferrer">birds.cornell.edu/clementschecklist</a> ·{" "}
         <a href="https://www.catalogueoflife.org" target="_blank" rel="noreferrer">catalogueoflife.org</a>
       </p>
       <p className="about-foot">
