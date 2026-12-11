@@ -25,6 +25,7 @@ import { gridBoardFor } from "./gridDaily";
 import { branchesBoardFor } from "./branchesDaily";
 import { mosaicDayFor, mosaicScopeId, mosaicTierForDate } from "../core/mosaic";
 import { guardFrom } from "./boardGuardCore";
+import { boardGroupOf } from "./clades";
 import { supabase } from "./supabase";
 
 export type Game = "lineage" | "kinship" | "branches" | "mosaic";
@@ -38,10 +39,21 @@ export interface LineagePuzzle {
   tier: number;
 }
 
+/** A board's meaning on its day, written beside the ids when it is pinned. The game still
+ *  draws its labels from the current tree; these are the record, so an old board can be read
+ *  (and its stats grouped) after the tree has renamed or dropped its clades. Optional: a row
+ *  pinned before these existed has none until the backfill writes them. */
+export interface FrozenMeaning {
+  /** The stats group (CLADE_GROUPS id) the board counts under. */
+  statsGroup?: string;
+  /** The board's group clades by id: common and scientific name as the tree gave them. */
+  names?: Record<string, { common?: string; sci?: string }>;
+}
+
 /** A Kinship board, frozen by identity (species/clade ids + colour rank + tile
  *  order). Display labels are re-derived from the current tree at read time, so
  *  renaming a clade never changes which puzzle a pinned date is. */
-export interface KinshipPuzzle {
+export interface KinshipPuzzle extends FrozenMeaning {
   tier: number;
   groups: { cladeId: string; memberIds: string[]; level: number }[];
   tiles: string[];
@@ -50,7 +62,7 @@ export interface KinshipPuzzle {
 /** A Branches board, frozen by identity (ids only); the drawn skeleton + labels
  *  are re-derived from the current tree at read time, so a relabelling never
  *  changes which puzzle a pinned date is. */
-export interface BranchesPuzzle {
+export interface BranchesPuzzle extends FrozenMeaning {
   tier: number;
   rootId: string;
   leafIds: string[];
@@ -159,6 +171,39 @@ const lineageResolver: Resolver<"lineage"> = {
   decode: (raw) => JSON.parse(b64decode(raw.enc)) as LineagePuzzle,
 };
 
+/** A board's clade ids (Kinship's groups; Branches' root and groups) and the ids its stats
+ *  group is read from, clade ids first (see boardGroupOf). */
+function boardParts(p: KinshipPuzzle | BranchesPuzzle): { clades: string[]; all: string[] } {
+  if ("tiles" in p) {
+    const clades = p.groups.map((g) => g.cladeId);
+    return { clades, all: [...clades, ...p.tiles] };
+  }
+  const clades = [p.rootId, ...p.groupIds];
+  return { clades, all: [...clades, ...p.leafIds] };
+}
+
+/** A copy of a board with its meaning (stats group + group names) read from `tree` and
+ *  written in. Used at pin time, and by the backfill for rows pinned before these fields
+ *  existed. Ids the tree does not know get no name, and a board none of whose ids the tree
+ *  knows gets no stats group: missing is honest, a guess is not. */
+export function freezeMeaning<P extends KinshipPuzzle | BranchesPuzzle>(tree: Tree, p: P): P {
+  const { clades, all } = boardParts(p);
+  const names: Record<string, { common?: string; sci?: string }> = {};
+  for (const id of clades) {
+    const n = tree.byId.get(id);
+    if (!n) continue;
+    names[id] = { ...(n.common ? { common: n.common } : {}), ...(n.sciName ? { sci: n.sciName } : {}) };
+  }
+  const statsGroup = boardGroupOf(tree, all);
+  return { ...p, ...(statsGroup ? { statsGroup } : {}), names };
+}
+
+/** The stats group a pinned board counts under: the frozen one when the row has it, else
+ *  read from `tree` (null when the tree knows none of the board's ids). */
+export function pinnedStatsGroup(tree: Tree, p: KinshipPuzzle | BranchesPuzzle): string | null {
+  return p.statsGroup ?? boardGroupOf(tree, boardParts(p).all);
+}
+
 const kinshipResolver: Resolver<"kinship"> = {
   game: "kinship",
   // v5: difficulty = MEDIAN PAIRWISE MRCA separation of the four groups (maxed with
@@ -262,11 +307,11 @@ const kinshipResolver: Resolver<"kinship"> = {
   compute(tree, date) {
     const board = gridBoardFor(tree, date);
     if (!board) return null;
-    return {
+    return freezeMeaning(tree, {
       tier: board.tier,
       groups: board.groups.map((g) => ({ cladeId: g.cladeId, memberIds: g.memberIds, level: g.level })),
       tiles: board.tiles,
-    };
+    });
   },
   encode: (p) => ({ enc: b64encode(JSON.stringify(p)) }),
   decode: (raw) => JSON.parse(b64decode(raw.enc)) as KinshipPuzzle,
@@ -406,7 +451,7 @@ const branchesResolver: Resolver<"branches"> = {
     const board = branchesBoardFor(tree, date);
     if (!board) return null;
     const { tier, rootId, leafIds, anchorIds, slotIds, groupIds, tray } = board;
-    return { tier, rootId, leafIds, anchorIds, slotIds, groupIds, tray };
+    return freezeMeaning(tree, { tier, rootId, leafIds, anchorIds, slotIds, groupIds, tray });
   },
   encode: (p) => ({ enc: b64encode(JSON.stringify(p)) }),
   decode: (raw) => JSON.parse(b64decode(raw.enc)) as BranchesPuzzle,

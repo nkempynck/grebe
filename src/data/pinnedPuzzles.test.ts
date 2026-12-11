@@ -3,7 +3,11 @@ import taxonomy from "./taxonomy.json";
 import { buildTree } from "../core";
 import { dailyAnswerFor, resolveDailyRules } from "./dailySchedule";
 import { gridBoardFor } from "./gridDaily";
-import { avoidMapFrom, computePuzzle, encodePuzzle, kinshipBoard } from "./pinnedPuzzles";
+import {
+  avoidMapFrom, computePuzzle, decodePuzzle, encodePuzzle, freezeMeaning, kinshipBoard, pinnedStatsGroup,
+  type BranchesPuzzle,
+} from "./pinnedPuzzles";
+import { boardGroupOf } from "./clades";
 import { mosaicAnswerFor, mosaicMinViews, mosaicScopeId, mosaicTierForDate } from "../core/mosaic";
 
 const tree = buildTree((taxonomy as { nodes: Parameters<typeof buildTree>[0] }).nodes);
@@ -148,5 +152,36 @@ describe("avoidMapFrom", () => {
 
   it("reports nothing for a day it has no rows for", () => {
     expect(avoidMapFrom(rows()).get("2026-09-08")).toBeUndefined();
+  });
+});
+
+// A pin records what its board meant (stats group + group names) so the board can still be
+// read once the tree has renamed or dropped its clades.
+describe("frozen board meaning", () => {
+  it("kinship compute writes the stats group and every group's names", () => {
+    const p = computePuzzle("kinship", tree, "2026-08-15")!;
+    const ids = p.groups.map((g) => g.cladeId);
+    expect(p.statsGroup).toBe(boardGroupOf(tree, [...ids, ...p.tiles]));
+    for (const id of ids) {
+      const n = tree.byId.get(id)!;
+      expect(p.names?.[id]).toEqual({ ...(n.common ? { common: n.common } : {}), ...(n.sciName ? { sci: n.sciName } : {}) });
+    }
+    expect(decodePuzzle("kinship", encodePuzzle("kinship", p))).toEqual(p);
+  }, 60_000);
+
+  it("prefers the frozen group, and leaves out what the tree cannot name", () => {
+    const species = [...tree.byId.values()].filter((n) => n.rank === "species").slice(0, 2);
+    const board: BranchesPuzzle = {
+      tier: 1, rootId: "gone-root", leafIds: species.map((n) => n.id), anchorIds: [], slotIds: [],
+      groupIds: ["gone-group"], tray: [],
+    };
+    const f = freezeMeaning(tree, board);
+    expect(f.names).toEqual({});
+    expect(f.statsGroup).toBe(boardGroupOf(tree, board.leafIds));
+    // A row from an older tree: its ids are gone, but the frozen group still answers.
+    const old: BranchesPuzzle = { ...board, leafIds: ["gone-leaf"], statsGroup: "birds" };
+    expect(pinnedStatsGroup(tree, old)).toBe("birds");
+    expect(pinnedStatsGroup(tree, { ...old, statsGroup: undefined })).toBeNull();
+    expect(freezeMeaning(tree, { ...old, statsGroup: undefined }).statsGroup).toBeUndefined();
   });
 });

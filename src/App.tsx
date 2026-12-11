@@ -20,7 +20,7 @@ import { loadBranchesProgress } from "./data/branchesProgress";
 import { branchesBoardFor } from "./data/branchesDaily";
 import { branchesAllowance, hintCost, KINSHIP_FREE_REVEALS, LINEAGE_MAX_HINTS } from "./data/score";
 import { branchesTally } from "./hooks/useBranchesGame";
-import { primePinnedPuzzles, pinnedPuzzleCached, fetchPinnedPuzzle, branchesBoard as rebuildBranchesBoard } from "./data/pinnedPuzzles";
+import { primePinnedPuzzles, pinnedPuzzleCached, fetchPinnedPuzzle, pinnedStatsGroup, branchesBoard as rebuildBranchesBoard } from "./data/pinnedPuzzles";
 import { SettingsPanel } from "./ui/SettingsPanel";
 import { GuessInput } from "./ui/GuessInput";
 import { MosaicAnnounce } from "./ui/MosaicAnnounce";
@@ -172,16 +172,17 @@ export default function App() {
     [tree, answerIdFor]
   );
   // Kinship/Branches clade groups for days played before the group was tagged on the
-  // entry (see stats.ts cladeScores). Both read the day's PINNED board: those boards
-  // are generated from the rich tree, which the stats page doesn't load, but a board's
-  // GROUP CLADES (families, genera) sit in the base tree, and boardGroupOf takes the
-  // first id this tree knows. A day with no pin cached, or one built entirely of ids
-  // the base tree lacks, resolves to null and stays out of the bars.
+  // entry (see stats.ts cladeScores). Both read the day's PINNED board, and take the group
+  // frozen into it when the row has one. An older row falls back to the tree: its boards
+  // come from the rich tree, which the stats page doesn't load, but a board's GROUP CLADES
+  // (families, genera) sit in the base tree, and boardGroupOf takes the first id this tree
+  // knows. A day with no pin cached, or one built entirely of ids the base tree lacks,
+  // resolves to null and stays out of the bars.
   const kinshipGroupOf = useCallback(
     (dateKey: string): string | null => {
       const pin = pinnedPuzzleCached("kinship", dateKey);
       if (!tree || !pin) return null;
-      return boardGroupOf(tree, [...pin.groups.map((g) => g.cladeId), ...pin.tiles]);
+      return pinnedStatsGroup(tree, pin);
     },
     [tree, pinEpoch]
   );
@@ -189,7 +190,7 @@ export default function App() {
     (dateKey: string): string | null => {
       const pin = pinnedPuzzleCached("branches", dateKey);
       if (!tree || !pin) return null;
-      return boardGroupOf(tree, [pin.rootId, ...pin.groupIds, ...pin.leafIds]);
+      return pinnedStatsGroup(tree, pin);
     },
     [tree, pinEpoch]
   );
@@ -385,7 +386,7 @@ export default function App() {
         const won = r.correct === r.total && mistakes <= branchesAllowance(board.tier);
         // The board is in hand here, so tag its clade group too (the rich tree resolves
         // every id); an untagged entry would still fall back to the date resolver.
-        const group = boardGroupOf(richTree, [board.rootId, ...board.groupIds, ...board.leafIds]) ?? undefined;
+        const group = (p ? pinnedStatsGroup(richTree, p) : boardGroupOf(richTree, [board.rootId, ...board.groupIds, ...board.leafIds])) ?? undefined;
         recordBranches({ won, ...r, mistakes, tier: board.tier, group });
       });
     }

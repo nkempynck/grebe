@@ -379,6 +379,9 @@ function DayInspector({ tree, richTree, date, versions, onClose }: { tree: Tree;
   // Names come from the rich tree (a superset) so augment species on Kinship/Branches
   // boards resolve, not just base taxa.
   const nm = (id: string) => richTree.byId.get(id)?.common ?? richTree.byId.get(id)?.sciName ?? id;
+  // A group clade as the board named it on its day (frozen into the pin), else as the tree
+  // names it now: an old board stays readable after its clades are renamed or dropped.
+  const cl = (p: KinshipPuzzle | BranchesPuzzle, id: string) => p.names?.[id]?.common ?? p.names?.[id]?.sci ?? nm(id);
   const weekday = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
   const tier = data?.lineage?.tier ?? data?.kinship?.tier ?? data?.branches?.tier ?? data?.mosaic?.tier ?? null;
 
@@ -420,7 +423,7 @@ function DayInspector({ tree, richTree, date, versions, onClose }: { tree: Tree;
               <div className="admin-day-body">
                 {data.kinship.groups.map((grp) => (
                   <div key={grp.cladeId} className="admin-day-group">
-                    <span className={`admin-day-glbl lvl-${grp.level}`}>{nm(grp.cladeId)}</span>
+                    <span className={`admin-day-glbl lvl-${grp.level}`}>{cl(data.kinship!, grp.cladeId)}</span>
                     <span className="admin-day-members">{grp.memberIds.map(nm).join(" · ")}</span>
                   </div>
                 ))}
@@ -432,12 +435,12 @@ function DayInspector({ tree, richTree, date, versions, onClose }: { tree: Tree;
             <div className="admin-day-gttl">🌿 Branches {tag("branches")}</div>
             {data.branches ? (
               <div className="admin-day-body">
-                <span className="admin-day-meta">Region: {nm(data.branches.rootId)} · {data.branches.slotIds.length} to place · {data.branches.anchorIds.length} prefilled</span>
+                <span className="admin-day-meta">Region: {cl(data.branches, data.branches.rootId)} · {data.branches.slotIds.length} to place · {data.branches.anchorIds.length} prefilled</span>
                 {data.branches.groupIds.map((gid, i) => {
                   const slot = data.branches!.slotIds[i];
                   return (
                     <div key={gid} className="admin-day-group">
-                      <span className="admin-day-glbl">{nm(gid)}</span>
+                      <span className="admin-day-glbl">{cl(data.branches!, gid)}</span>
                       <span className="admin-day-members">place <b>{slot ? nm(slot) : "—"}</b></span>
                     </div>
                   );
