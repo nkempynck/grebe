@@ -315,6 +315,8 @@ const kinshipResolver: Resolver<"kinship"> = {
   //   at v19.
   //   Same version again: the shared-word rules count neighbouring words closed up too, so
   //   "tree frog" matches "treefrog" (nameWords.ts).
+  //   Same version again: a board's clade used in the last 30 days costs a little
+  //   (GRID_CLADE_SPACING).
   version: 19,
   compute(tree, date) {
     const board = gridBoardFor(tree, date);

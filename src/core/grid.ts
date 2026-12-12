@@ -1409,6 +1409,14 @@ const GRID_ANCESTRY_WINDOW = GRID_GROUP_ANTI_REPEAT_WINDOW;
 // Beyond the hard window, a group still costs something, decaying linearly to zero at this
 // age. This is what stops a board reassembling itself the moment its groups expire.
 const GRID_GROUP_SPACING = 45;
+/** A board's CLADE, the closest clade holding all four groups, costs this much the day after
+ *  it was used, decaying to zero at this age. Nothing else remembered it: groups, sets and
+ *  species all had memory, so the containers that could field a perfect board easily kept
+ *  winning, and the same family came back every few weeks with different genera. Soft, like
+ *  the group spacing: a day's freshest clade wins only if its board is otherwise as good. A
+ *  clade used yesterday costs less than one rank off band (BAND_PENALTY_PER_RANK). */
+const GRID_CLADE_SPACING = 30;
+const boardClade = (tree: Tree, ids: string[]) => ids.reduce((a, b) => mrca(tree, a, b));
 // Missing the day's band costs the same currency as group spacing, or it may as well not
 // exist: spacing reaches ~124 for a board of four recently-seen groups, so the old flat +1
 // was numerically invisible once spacing replaced the small binary weights, and the weekday
@@ -1509,6 +1517,8 @@ function boardForDay(
         if (shown !== undefined && dayIdx - shown < SPECIES_REPEAT_WINDOW) staleTiles++;
       }
     const speciesCost = staleTiles * SPECIES_REPEAT_COST;
+    const cladeSeen = hist.cladeSeenAt.get(boardClade(tree, board.groups.map((g) => g.cladeId)));
+    const cladeCost = cladeSeen === undefined ? 0 : Math.max(0, GRID_CLADE_SPACING - (dayIdx - cladeSeen));
     const sep = boardSeparation(tree, board.groups.map((g) => g.cladeId), c.pairSep);
     // How far outside the day's band, not merely whether — and it costs more than it used
     // to. As a flat +1 the band was decorative: with difficulty now meaning closeness, a
@@ -1526,7 +1536,7 @@ function boardForDay(
     // Zero for every board that passes the gate below, so this leaves the swept weights
     // untouched; it only orders the last-resort fallbacks by how much ancestry they echo.
     const score = spacing + setCost + speciesCost + Math.min(BAND_PENALTY_CAP, offBy * BAND_PENALTY_PER_RANK)
-      + ancestryClashes * GRID_GROUP_SPACING;
+      + ancestryClashes * GRID_GROUP_SPACING + cladeCost;
     const gap = GROUP_MIN_GAP.get(c.group!);
     const classSeen = classSeenAt.get(c.group!);
     // …and no class two weeks running on the same weekday: each weekday's window suits some
@@ -1638,6 +1648,7 @@ interface History {
   classDaySeenAt: Map<string, number>; // `${broad group}|${idx % 7}` → day index last shown on that weekday
   speciesSeenAt: Map<string, number>; // species leaf id → day index last shown
   boardsAt: Map<number, string[]>;     // day index → that board's group ids, last NEAR_REPEAT_WINDOW days
+  cladeSeenAt: Map<string, number>;   // a board's clade (MRCA of its groups) → day index (see GRID_CLADE_SPACING)
 }
 interface ReplayCursor extends History {
   dk: string;
@@ -1646,6 +1657,7 @@ interface ReplayCursor extends History {
 const emptyHistory = (): History => ({
   idx: 0, seenAt: new Map(), groupSeenAt: new Map(), lineageSeenAt: new Map(),
   classSeenAt: new Map(), classDaySeenAt: new Map(), speciesSeenAt: new Map(), boardsAt: new Map(),
+  cladeSeenAt: new Map(),
 });
 const cloneHistory = (h: History): History => ({
   idx: h.idx,
@@ -1656,6 +1668,7 @@ const cloneHistory = (h: History): History => ({
   classDaySeenAt: new Map(h.classDaySeenAt),
   speciesSeenAt: new Map(h.speciesSeenAt),
   boardsAt: new Map(h.boardsAt),
+  cladeSeenAt: new Map(h.cladeSeenAt),
 });
 let replayCache = new WeakMap<Tree, ReplayCursor>();
 // Periodic snapshots so going BACKWARD is cheap too. A cursor only moves forward, and
@@ -1704,6 +1717,7 @@ function commitDay(tree: Tree, cur: History, groups: { cladeId: string; memberId
   cur.seenAt.set(groups.map((g) => g.cladeId).sort().join(","), cur.idx);
   cur.boardsAt.set(cur.idx, groups.map((g) => g.cladeId));
   cur.boardsAt.delete(cur.idx - NEAR_REPEAT_WINDOW);
+  cur.cladeSeenAt.set(boardClade(tree, groups.map((g) => g.cladeId)), cur.idx);
   for (const g of groups) {
     cur.groupSeenAt.set(g.cladeId, cur.idx);
     // Every ancestor too, so a LATER candidate that CONTAINS this group can recognise the
