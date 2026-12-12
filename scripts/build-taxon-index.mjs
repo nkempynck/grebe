@@ -29,10 +29,16 @@ function parseLabel(raw) {
 }
 
 const pool = JSON.parse(readFileSync(resolve(C, "sel-pool.json"), "utf8"));
+// Species added by hand after the selection (scripts/added-species.json) are not in the pool.
+// The rich-only ones join it here so they get a species entry with their name; the base ones
+// are in taxonomy.json, and their Open Tree spelling, where it differs, counts as shipped too.
+const added = JSON.parse(readFileSync(resolve(ROOT, "scripts/added-species.json"), "utf8")).species;
+for (const s of added) if (s.tree === "rich" && !pool.some((p) => p.sci === s.sci)) pool.push({ sci: s.sci, article: s.article, v: s.views });
 const topo = JSON.parse(readFileSync(resolve(C, "sel-topology.json"), "utf8"));
 const tax = JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomy.json"), "utf8"));
 const shipped = new Set(tax.nodes.map((n) => n.id)); // in-set node ids (graft targets)
 const shippedSci = new Set(tax.nodes.filter((n) => n.rank === "species").map((n) => n.sciName)); // in-set species are GBIF-keyed, so `shipped` (ott) doesn't catch them — exclude by name
+for (const s of added) if (s.tree === "base" && s.ottSci) shippedSci.add(s.ottSci);
 const bySci = new Map(pool.map((s) => [s.sci, s]));
 const augCommon = new Map(JSON.parse(readFileSync(resolve(ROOT, "src/data/taxonomyAugment.json"), "utf8")).nodes
   .filter((n) => n.rank === "species" && n.common).map((n) => [n.sciName, n.common]));
@@ -116,7 +122,10 @@ for (const s of pool) {
 const speciesOtts = new Set(entries.map((e) => e.graft.id));
 const seenClade = new Set();
 for (const [nid, v] of namedClades) {
-  if (shipped.has(v.ott) || seenClade.has(v.ott) || speciesOtts.has(v.ott)) continue;
+  // A base species is keyed by GBIF, so `shipped` misses it when OTL also files it as a named
+  // internal node: it came back as a nameless "clade" beside the real tile, and picking it
+  // grafted a duplicate. Exclude by name, as the species loop does.
+  if (shipped.has(v.ott) || seenClade.has(v.ott) || speciesOtts.has(v.ott) || shippedSci.has(v.name)) continue;
   seenClade.add(v.ott);
   const lineage = graftLineage(nid); if (!lineage) continue;
   entries.push({ keys: [normalizeName(v.name)], graft: { id: v.ott, sciName: v.name, common: null, rank: rankOf(v.ott), views: null, lineage } });
