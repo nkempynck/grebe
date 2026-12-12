@@ -14,6 +14,7 @@
 import type { Tree } from "./types";
 import { branchDistance, leavesUnder, mrca } from "./tree";
 import { lookalikeSeparation } from "./lookalike";
+import { nameWordsWithJoins } from "./nameWords";
 
 export const GRID_GROUPS = 4;
 export const GRID_GROUP_SIZE = 4;
@@ -117,10 +118,10 @@ const NAME_STOPWORDS = new Set([
   "spotted", "striped", "banded", "crested",
 ]);
 
-/** Distinctive words in a species' common name (lower-cased, modifiers dropped). */
+/** Distinctive words in a species' common name (lower-cased, modifiers dropped), with
+ *  neighbouring words also counted closed up so "tree frog" matches "treefrog". */
 function nameWords(tree: Tree, id: string): string[] {
-  const name = tree.byId.get(id)?.common ?? "";
-  return name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !NAME_STOPWORDS.has(w));
+  return nameWordsWithJoins(tree.byId.get(id)?.common ?? "", (w) => w.length >= 3 && !NAME_STOPWORDS.has(w));
 }
 
 /** Pick `n` distinct members, biased to the theme's most RECOGNISABLE species while

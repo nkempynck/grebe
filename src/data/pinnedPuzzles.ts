@@ -313,6 +313,8 @@ const kinshipResolver: Resolver<"kinship"> = {
   //   describing their clade are dropped while 43 new ones are added. → re-pin un-played dates.
   //   Same version: the species of scripts/added-species.json joined before anything was pinned
   //   at v19.
+  //   Same version again: the shared-word rules count neighbouring words closed up too, so
+  //   "tree frog" matches "treefrog" (nameWords.ts).
   version: 19,
   compute(tree, date) {
     const board = gridBoardFor(tree, date);
@@ -460,6 +462,7 @@ const branchesResolver: Resolver<"branches"> = {
   //   Same version for the added species (see Kinship v19).
   //   Same version again (nothing pinned at v21 yet): context clades labelled on a board in the
   //   last 30 days, in any role, go behind fresh ones (BRANCHES_LABEL_WINDOW).
+  //   Same version: "tree frog" matches "treefrog" in the shared-word rules (see Kinship v19).
   version: 21,
   compute(tree, date) {
     const board = branchesBoardFor(tree, date);

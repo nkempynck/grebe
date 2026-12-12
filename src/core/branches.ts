@@ -28,6 +28,7 @@
 import type { Tree } from "./types";
 import { leavesUnder, mrca } from "./tree";
 import { medianLookalikeSeparation } from "./lookalike";
+import { nameWordsWithJoins } from "./nameWords";
 import { DAILY_EPOCH } from "./daily";
 
 /** A frozen Branches board, stored by IDENTITY (ids only). Display labels and the
@@ -118,13 +119,14 @@ const hasName = (tree: Tree, id: string) => {
 };
 
 /** The significant words of a species' COMMON name (lowercased, ≥3 letters), e.g.
- *  "Gould's wattled bat" → {gould, wattled, bat}. Empty for a Latin-only species
+ *  "Gould's wattled bat" → {gould, wattled, bat, wattledbat}. Empty for a Latin-only species
  *  (a scientific tile carries no everyday word to give anything away). Purely
  *  data-driven — no hand-kept word list. */
 const nameWords = (tree: Tree, id: string): Set<string> => {
   const c = tree.byId.get(id)?.common;
   if (!c) return new Set();
-  return new Set(c.toLowerCase().split(/[^a-z]+/).filter((t) => t.length >= 3));
+  // Neighbouring words also count closed up, so "tree frog" matches "treefrog".
+  return new Set(nameWordsWithJoins(c, (t) => t.length >= 3 && !/[0-9]/.test(t)));
 };
 
 /** The HEAD NOUN of a species' common name — its LAST significant word (≥3 letters). This
