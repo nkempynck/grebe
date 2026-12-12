@@ -458,6 +458,8 @@ const branchesResolver: Resolver<"branches"> = {
   //   the rich tree resolved. → re-pin un-played future dates.
   // v21 (2026-12-11): no code change; the rich tree is rebuilt (see Kinship v19). → re-pin.
   //   Same version for the added species (see Kinship v19).
+  //   Same version again (nothing pinned at v21 yet): context clades labelled on a board in the
+  //   last 30 days, in any role, go behind fresh ones (BRANCHES_LABEL_WINDOW).
   version: 21,
   compute(tree, date) {
     const board = branchesBoardFor(tree, date);

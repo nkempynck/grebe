@@ -574,7 +574,10 @@ function pickGroupSlots(
 /** The cheap per-day board selection over the day's LOCKED class. Returns null when the
  *  picked container can't field MIN_GROUPS groups that each have a common-named species to
  *  place (every slot species must be common-named — never a bare Latin binomial). */
-function selectBoard(tree: Tree, group: string, dateKey: string, tier: number, attempt: number, staleOf?: (id: string) => boolean): BranchesBoard | null {
+function selectBoard(
+  tree: Tree, group: string, dateKey: string, tier: number, attempt: number,
+  staleOf?: (id: string) => boolean, labelStaleOf?: (id: string) => boolean
+): BranchesBoard | null {
   const seedKey = attempt === 0 ? `grebe:branches:${dateKey}:${tier}` : `grebe:branches:${dateKey}:${tier}:${attempt}`;
   const rng = mulberry32(xmur3(seedKey));
   const container = pickContainer(tree, group, tier, rng);
@@ -766,13 +769,17 @@ function selectBoard(tree: Tree, group: string, dateKey: string, tier: number, a
     }
     return taken;
   };
+  // Clades labelled on a recent board, in any role, go behind fresh ones (BRANCHES_LABEL_WINDOW).
+  // A stable partition after the shuffle: with no history nothing moves.
+  const freshFirst = (gs: Group[]) =>
+    labelStaleOf ? [...gs.filter((g) => !labelStaleOf(g.cladeId)), ...gs.filter((g) => labelStaleOf(g.cladeId))] : gs;
   const spare = container.groups.filter((g) => !usedGroupIds.has(g.cladeId));
-  const contextTaken = fill(shuffle(spare, rng).map((grp) => ({ grp, cap: CONTEXT_PER_CLADE })), contextBudget);
+  const contextTaken = fill(freshFirst(shuffle(spare, rng)).map((grp) => ({ grp, cap: CONTEXT_PER_CLADE })), contextBudget);
   if (contextTaken > 0) {
     // Neighbours are capped lower than in-region clades: several distinct branches beside
     // the region read as a richer tree than one neighbour stuffed with species.
     const nbrs = neighbourGroups(tree, container, contextBudget - contextTaken);
-    fill(shuffle(nbrs, rng).map((grp) => ({ grp, cap: NEIGHBOUR_PER_CLADE })), contextBudget - contextTaken);
+    fill(freshFirst(shuffle(nbrs, rng)).map((grp) => ({ grp, cap: NEIGHBOUR_PER_CLADE })), contextBudget - contextTaken);
   }
 
   // There is deliberately no third pass topping the board up from inside the answer groups.
@@ -845,7 +852,7 @@ const BRANCHES_ATTEMPTS = 24;
 // The pinned rows are the record of what was really served and carry the ids boardSig is
 // built from, so injecting them lets the replay count the real boards and generate only the
 // days that were never served.
-let servedBranches: Map<string, { sig: string; groupIds: string[]; shown: string[] }> | null = null;
+let servedBranches: Map<string, { sig: string; groupIds: string[]; labelled: string[]; shown: string[] }> | null = null;
 /** Install (or clear, with null) the boards really served, keyed by date. Takes the pinned
  *  payload's ids; the signature is derived here so callers need not know its shape. groupIds
  *  matter as much as the signature — they feed the per-group window below, and a served day
@@ -864,7 +871,7 @@ export function setServedBranchesHistory(
         // context clades must stay out of it. The signature is those same clades, matching
         // boardSig, so a served day and a generated one are compared like for like.
         const groupIds = p.groupIds.slice(0, p.slotIds.length);
-        return [dk, { sig: [...groupIds].sort().join(","), groupIds, shown: [...p.slotIds, ...p.anchorIds] }];
+        return [dk, { sig: [...groupIds].sort().join(","), groupIds, labelled: p.groupIds, shown: [...p.slotIds, ...p.anchorIds] }];
       }))
     : null;
 }
@@ -899,6 +906,11 @@ const BRANCHES_GROUP_ANTI_REPEAT_WINDOW = 30;
  *  own limits; this only changes WHICH species a returning group shows. Tray species back within
  *  60 days became rare, with the band and class mix unchanged (2026-10-05). */
 const BRANCHES_SPECIES_WINDOW = 75;
+/** Days a labelled clade, answer or context, goes to the back when context clades are chosen.
+ *  Context clades stay out of repeatCost (see above), so without this their pick had no memory
+ *  and the same family could fill out boards days apart. Ordering only: which board wins the
+ *  day is unchanged. Same horizon as the answer-group window. */
+const BRANCHES_LABEL_WINDOW = BRANCHES_GROUP_ANTI_REPEAT_WINDOW;
 /** A candidate board plus how badly it repeats, so the fallback can take the mildest. */
 type Scored = { board: BranchesBoard; cost: number } | null;
 
@@ -918,7 +930,8 @@ function boardForDay(
   tier: number,
   avoid: (s: string, groupIds: string[]) => boolean,
   repeatCost: (groupIds: string[]) => number = () => 0,
-  staleOf?: (id: string) => boolean
+  staleOf?: (id: string) => boolean,
+  labelStaleOf?: (id: string) => boolean
 ): BranchesBoard | null {
   // The day's broad class, drawn over the eligible ones (pickGroup), then the classes it would
   // fall back to IN ORDER. The first entry is exactly the old locked draw, so the class
@@ -963,7 +976,7 @@ function boardForDay(
     let nNear: BranchesBoard | null = null;
     let nFloor: BranchesBoard | null = null, nInBand: BranchesBoard | null = null, nFirst: BranchesBoard | null = null;
     for (let attempt = 0; attempt < BRANCHES_ATTEMPTS; attempt++) {
-      const board = selectBoard(tree, group, dateKey, tier, attempt, staleOf);
+      const board = selectBoard(tree, group, dateKey, tier, attempt, staleOf, labelStaleOf);
       if (!board) continue;                            // Latin-only container — unusable
       if (!anyValid) anyValid = board;                 // last-resort (may repeat)
       if (avoid(boardSig(board), answerGroupIds(board))) continue; // a recent repeat or near copy — skip
@@ -1014,6 +1027,9 @@ export function generateBranchesBoard(tree: Tree, dateKey: string, tier: number)
   // Day index each species was last shown (tray or anchor), for BRANCHES_SPECIES_WINDOW.
   const speciesSeen = new Map<string, number>();
   const staleOf = (id: string) => idx - (speciesSeen.get(id) ?? -Infinity) < BRANCHES_SPECIES_WINDOW;
+  // Day index each clade was last labelled, answer or context, for BRANCHES_LABEL_WINDOW.
+  const labelSeen = new Map<string, number>();
+  const labelStaleOf = (id: string) => idx - (labelSeen.get(id) ?? -Infinity) < BRANCHES_LABEL_WINDOW;
   const nearCopy = (g: string[]) =>
     recentAnswers.some((r) => g.filter((id) => r.includes(id)).length >= Math.max(3, Math.ceil(g.length / 2)));
   const avoid = (s: string, g: string[]) => (counts.get(s) ?? 0) > 0 || nearCopy(g);
@@ -1034,7 +1050,7 @@ export function generateBranchesBoard(tree: Tree, dateKey: string, tier: number)
     }, 0);
 
   for (let dk = DAILY_EPOCH; ; dk = shiftDate(dk, 1), idx++) {
-    if (dk === dateKey) return boardForDay(tree, dk, tier, avoid, repeatCost, staleOf);
+    if (dk === dateKey) return boardForDay(tree, dk, tier, avoid, repeatCost, staleOf, labelStaleOf);
 
     // A day that was really served contributes the board that was really served; only days
     // with no pin are generated.
@@ -1045,12 +1061,14 @@ export function generateBranchesBoard(tree: Tree, dateKey: string, tier: number)
       sig = served.sig;
       groupIds = served.groupIds;
       for (const id of served.shown) speciesSeen.set(id, idx);
+      for (const id of served.labelled) labelSeen.set(id, idx);
     } else {
-      const board = boardForDay(tree, dk, tierForDate(dk), avoid, repeatCost, staleOf);
+      const board = boardForDay(tree, dk, tierForDate(dk), avoid, repeatCost, staleOf, labelStaleOf);
       if (!board) continue; // a day with no valid board contributes nothing to anti-repeat
       sig = boardSig(board);
       groupIds = answerGroupIds(board); // answers only, as the window's comment explains
       for (const id of [...board.slotIds, ...board.anchorIds]) speciesSeen.set(id, idx);
+      for (const id of board.groupIds) labelSeen.set(id, idx);
     }
     queue.push(sig);
     recentAnswers.push(groupIds);
