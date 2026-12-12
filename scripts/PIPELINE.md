@@ -34,12 +34,15 @@ npm ci
 mkdir -p node_modules/.cache
 curl -L https://github.com/nkempynck/grebe/releases/download/pipeline-inputs-2026-11-09/grebe-pipeline-inputs.tar.gz \
   | tar -xz -C node_modules/.cache
+node scripts/pull-topology.mjs --add
 npm run build:taxonomy
 git diff --stat src/data
 ```
 
 The build takes a few minutes, requires access to the Open Tree and Wikidata APIs, and overwrites
-`taxonomy.json`, `taxonomyAugment.json` and `junctionSplits.json`.
+`taxonomy.json`, `taxonomyAugment.json` and `junctionSplits.json`. The release predates the species
+in `scripts/added-species.json`, so `pull-topology.mjs --add` places them in its topology first
+(see "Added species" under B).
 
 Run this way, `npm run build:taxonomy` exits with status 1. The final step,
 `check-taxonomy-ranks`, reports rank errors that are corrected by a patch outside the default
@@ -59,7 +62,9 @@ done
 npm run name:base
 node scripts/patch-seprank-homonyms.mjs
 node scripts/patch-inverted-ranks.mjs --base
+node scripts/add-species.mjs
 node scripts/build-rich-tree.mjs
+node scripts/patch-wiki-titles.mjs
 npm run name:base && npm run name:base
 npm run name:rich && npm run name:rich
 for s in patch-photo-flags stamp-snapshot check-taxonomy-ranks; do node "scripts/$s.mjs"; done
@@ -131,13 +136,31 @@ species selection.
 | Topology | `pull-topology.mjs` | Matches the pool to OTT ids and requests the induced subtree from Open Tree. Writes `sel-topology.json`. |
 | Base set | `build-inset.mjs` | Minimum views `INSET_FLOOR` (default 1500) and the genus and family caps. Writes `sel-inset.json`. |
 
+#### Added species
+
+`scripts/added-species.json` lists species added by hand after the selection, each with its OTT id,
+GBIF key, Wikidata item, Wikipedia article, pageviews and the tree it joins: `base` (all games) or
+`rich` (Kinship and Branches only). Most are living vertebrate families the selection missed,
+because none of their species reached the pageview minimum. A family was taken only if its own
+Wikipedia article is widely read; its best-known species represents it.
+
+- `pull-topology.mjs --add` adds them to `sel-topology.json` with one further induced-subtree
+  request. It stops if a taxon placed before would drop out.
+- `add-species.mjs` (build step 9) writes them into `taxonomy.json` or `taxonomyAugment.json`
+  under a provisional parent. Step 10 places them from the synthetic tree.
+- A species Open Tree knows only as a synonym has no OTT id. It is placed with its genus, and
+  `pull-ott-lineages.mjs` takes its lineage from the accepted name, without the species entry.
+- After a change to the list, run `pull-ott-lineages.mjs` and `pull-clements.mjs`, which look up
+  only what they have not seen, then the build. A new Mosaic answer species needs a row in
+  `src/data/geo.json`, from `build-geo.mjs`.
+
 ### C. Build chain
 
-`npm run build:taxonomy` runs these steps in order. Steps 8 and 10 each run the naming steps listed
+`npm run build:taxonomy` runs these steps in order. Steps 8 and 12 run the naming steps listed
 below the table, first on the base tree (`npm run name:base`), then on the rich tree
-(`npm run name:rich`). After step 9 both passes run twice: step 9 can regroup base birds, and a
-name one step removes or makes true can let an earlier step name the node. A second pass leaves
-the result unchanged.
+(`npm run name:rich`). After step 10 both passes run twice: step 10 can regroup base birds and add
+groups for added species, and a name one step removes or makes true can let an earlier step name
+the node. A second pass leaves the result unchanged.
 
 | # | Script | Queries | Function |
 |---|--------|---------|----------|
@@ -149,23 +172,25 @@ the result unchanged.
 | 6 | `patch-drop-excluded.mjs` | | Removes entries in `exclude-taxa.mjs`. |
 | 7 | `patch-extinct.mjs` | | Flags species listed in `extinct-taxa.json`. |
 | 8 | naming, base tree | | See below. |
-| 9 | `build-rich-tree.mjs` | | Builds the rich tree from the synthetic tree over every base and augment species. See E. |
-| 10 | naming, base tree then rich tree, each twice | | See below. |
-| 11 | `patch-photo-flags.mjs` | | Sets `photo` on species with a photograph in `speciesPhotos.json`. |
-| 12 | `stamp-snapshot.mjs` | | Records counts and the data date. |
-| 13 | `check-taxonomy-ranks.mjs` | Wikidata | Checks injected ranks. Reports only. |
+| 9 | `add-species.mjs` | | Writes the species of `added-species.json` into the tree files. See B. |
+| 10 | `build-rich-tree.mjs` | | Builds the rich tree from the synthetic tree over every base and augment species. See E. |
+| 11 | `patch-wiki-titles.mjs` | Wikidata | Again, for the clades step 10 added to the base. |
+| 12 | naming, base tree then rich tree, each twice | | See below. |
+| 13 | `patch-photo-flags.mjs` | | Sets `photo` on species with a photograph in `speciesPhotos.json`. |
+| 14 | `stamp-snapshot.mjs` | | Records counts and the data date. |
+| 15 | `check-taxonomy-ranks.mjs` | Wikidata | Checks injected ranks. Reports only. |
 
 The naming steps, in order:
 
 | Script | Function |
 |--------|----------|
-| `patch-ott-names.mjs` | Names a clade from `ott-lineages.json` when its species are exactly the members of an OTT taxon. |
+| `patch-ott-names.mjs` | Names a clade from `ott-lineages.json` when its species are exactly the members of an OTT taxon. A bird does not count as a member of an OTT family that differs from its eBird/Clements family, so an outdated family in OTT does not block the names around it. |
 | `patch-mdd-names.mjs` | The same test for mammals, from `mdd-ranks.json`. |
 | `patch-clements-names.mjs` | The same test for birds, from `clements-ranks.json`. |
 | `patch-col-names.mjs` | The same test for other groups, from `col-ranks.json`. |
 | `patch-inverted-ranks.mjs` | Removes a `sepRank` that is broader than a rank above it. |
 | `patch-clade-common.mjs` | Adds English names to clades that have only a Latin name, from `clade-names.json`. |
-| `patch-merged-clades.mjs` | Rich tree only. Labels small unnamed clades by joining the names of their parts, and rebuilds an existing label when the parts below it have changed. A label whose parts no longer make a 2 or 3 part label is dropped. |
+| `patch-merged-clades.mjs` | Labels small unnamed clades of the rich tree by joining the names of their parts, and rebuilds an existing label when the parts below it have changed. A label is dropped when its parts no longer make a label of 2 or 3 names; a part that is itself a joined label counts as all of its names. On the base tree (`--refresh-only`) it only rebuilds or drops existing labels. |
 | `patch-clade-views.mjs` | Copies pageviews onto clades, matched on scientific name. |
 
 Not in the chain: `patch-seprank-homonyms.mjs`, and `patch-order-sepranks.mjs`, which applies the
@@ -194,7 +219,7 @@ These scripts write caches that are included in the release: `pull-junction-spli
 
 The augment exists because the base set allows at most 3 species per genus and a Kinship group
 needs 4. `build-augment.mjs` chooses the further species. `build-rich-tree.mjs` then decides where
-they sit, and is step 9 of the build chain.
+they sit, and is step 10 of the build chain.
 
 The rich tree is built the same way as the base tree: the Open Tree synthetic tree over every base
 and augment species, flattened with the rules of `assemble-taxonomy.mjs`. The base tree is then
@@ -212,8 +237,11 @@ Further rules:
   family, its largest part that holds nothing else stays in place and takes in the other members;
   when that part is a single species, a new node (`clements-genus-…`, `clements-family-…`) holds
   them all and the Clements naming step names it. Species of other groups that were inside the
-  old outline stay where they were. The base takes these changes over: it is the only time step 9
-  writes `taxonomy.json`. A bird with no Clements entry is ignored by this rule.
+  old outline stay where they were. The base takes these changes over. A bird with no Clements
+  entry is ignored by this rule.
+- Step 10 writes `taxonomy.json` only for that rule and for added base species. An added base
+  species takes every rich node between it and its nearest base ancestor that has a name or would
+  hold two base nodes.
 - Bird species keep their source name in the data files, because every step looks species up by
   it. `pull-clements.mjs` writes the eBird/Clements name of each renamed species to
   `src/data/clementsNames.json` (not where Clements merges one of our species into another, or
@@ -273,6 +301,8 @@ species, which underrates groups mainly known by the group name, such as clownfi
   store the joined labels.
 - Many internal nodes of group size have no name, so Kinship cannot use them. Naming them needs
   classification data below family level that the current sources do not provide for every group.
+- Clades that first appeared with the added species have no `cladeViews`: `patch-clade-views`
+  reads the pageview pull of the selection, which did not include them.
 - `build-augment.mjs` requires a two-part species name, so hybrids such as the garden strawberry
   are excluded.
 - `migrate-augment-ids.mjs` is no longer needed and can be deleted.

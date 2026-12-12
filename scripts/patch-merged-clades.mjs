@@ -103,6 +103,9 @@ const partsOf = (id) => {
   walk(id);
   return [...new Set(parts)];
 };
+// A part that is itself a joined label counts as the names it joins: "Crotophagidae &
+// Roadrunners & Dromococcyx & Tapera" is a list of four, however it was put together.
+const pieces = (parts) => new Set(parts.flatMap((x) => x.split(" & "))).size;
 
 // REFRESH. A label lists the parts its node held when it was named. When the tree below changes
 // (the rich tree's own clades, a new augment species), so can the parts: "Erythrura & Amandava"
@@ -116,9 +119,10 @@ for (const n of all) {
   if (!n.synthetic || !n.sciName?.includes(" & ")) continue;
   const now = partsOf(n.id);
   const was = new Set(n.sciName.split(" & "));
-  if (now.join(" & ") === n.sciName || (now.length === was.size && now.every((x) => was.has(x)))) continue;
-  if (now.length >= MIN_PARTS && now.length <= MAX_PARTS && !now.some((x) => x === n.sciName)) { n.sciName = now.join(" & "); refreshed++; }
-  else { stale.push(`${n.sciName} [${n.id}]: now ${now.length} parts`); n.sciName = ""; delete n.synthetic; }
+  const same = now.join(" & ") === n.sciName || (now.length === was.size && now.every((x) => was.has(x)));
+  if (same && pieces(now) <= MAX_PARTS) continue;
+  if (now.length >= MIN_PARTS && pieces(now) <= MAX_PARTS && !now.some((x) => x === n.sciName)) { n.sciName = now.join(" & "); refreshed++; }
+  else { stale.push(`${n.sciName} [${n.id}]: now ${now.length} parts, ${pieces(now)} names`); n.sciName = ""; delete n.synthetic; }
 }
 console.log(`joined labels rebuilt from their current parts: ${refreshed}; dropped, their parts no longer make a label: ${stale.length}`);
 for (const x of stale) console.log(`  dropped: ${x}`);
@@ -134,7 +138,7 @@ for (const n of all) {
   // The whole point: only where naming this node cannot cost a finer group.
   if (hasThemeBelow(n.id)) { unsafe++; continue; }
   const clean = partsOf(n.id);
-  if (clean.length < MIN_PARTS || clean.length > MAX_PARTS) { unlabelable++; continue; }
+  if (clean.length < MIN_PARTS || pieces(clean) > MAX_PARTS) { unlabelable++; continue; }
   candidates.push({ id: n.id, label: clean.join(" & "), k });
 }
 

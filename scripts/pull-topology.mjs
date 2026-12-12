@@ -91,6 +91,28 @@ if (!cache.newick) {
 }
 console.log(`placed in synthetic tree: ${cache.placedIds.length}`);
 
+// 2b) --add: the hand-reviewed additions (scripts/added-species.json) join the topology. Their
+// Open Tree ids are stored in that file, so no name matching runs here. One induced subtree over
+// the old ids plus the new: the synthetic tree's node ids do not depend on which tips are asked
+// for, so on the same synthesis release every existing clade keeps its id.
+if (process.argv.includes("--add")) {
+  const added = JSON.parse(readFileSync(resolve(ROOT, "scripts/added-species.json"), "utf8")).species.filter((s) => s.ott != null);
+  for (const s of added) cache.ottByName[s.sci] = s.ott;
+  const placed = new Set(cache.placedIds);
+  const missing = added.filter((s) => !placed.has(s.ott));
+  if (missing.length) {
+    process.stderr.write(`induced_subtree over ${placed.size} + ${missing.length} added taxa…\n`);
+    const res = await inducedSubtree([...placed, ...missing.map((s) => s.ott)]);
+    if (!res) { console.error("induced_subtree failed"); process.exit(1); }
+    const lost = cache.placedIds.filter((id) => !res.ids.includes(id));
+    if (lost.length) { console.error(`refusing: ${lost.length} previously placed taxa would drop out`); process.exit(1); }
+    cache.newick = res.newick; cache.placedIds = res.ids;
+  }
+  writeFileSync(OUT, JSON.stringify(cache));
+  const now = new Set(cache.placedIds);
+  console.log(`added species: ${added.filter((s) => now.has(s.ott)).length}/${added.length} placed in the synthetic tree`);
+}
+
 // 3) parse + shape report
 const root = parseNewick(cache.newick);
 let clades = 0, leaves = 0, named = 0;

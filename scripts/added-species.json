@@ -1,0 +1,1100 @@
+{
+ "about": "Species added to the 2026-07 selection, reviewed by hand 2026-12-11. tree: base (all games) or rich (Kinship and Branches only). views: English Wikipedia, 60 days to 2026-12-11. ott: Open Tree id used for placement; gbif: GBIF backbone key (the species id). names: Wikidata P1843 English names, used when the article title is the Latin name. See scripts/PIPELINE.md.",
+ "species": [
+  {
+   "sci": "Alopias pelagicus",
+   "ott": 801808,
+   "gbif": "2420809",
+   "qid": "Q1274522",
+   "article": "Pelagic thresher",
+   "names": [
+    "Pelagic thresher",
+    "Pelagic Thresher",
+    "Thresher Shark",
+    "Whiptail Shark"
+   ],
+   "views": 3005,
+   "tree": "base",
+   "family": "Alopiidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Alopias superciliosus",
+   "ott": 73666,
+   "gbif": "2420813",
+   "qid": "Q508067",
+   "article": "Bigeye thresher",
+   "names": [
+    "Bigeye thresher shark",
+    "Bigeye Thresher Shark",
+    "False Thresher"
+   ],
+   "views": 2790,
+   "tree": "base",
+   "family": "Alopiidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Alopias vulpinus",
+   "ott": 1077204,
+   "gbif": "2420797",
+   "qid": "Q618595",
+   "article": "Common thresher",
+   "names": [
+    "Thresher shark",
+    "Common Thresher Shark",
+    "tresher shark, tresher"
+   ],
+   "views": 4191,
+   "tree": "base",
+   "family": "Alopiidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Apteryx haastii",
+   "ott": 241836,
+   "gbif": "2495139",
+   "qid": "Q730091",
+   "article": "Great spotted kiwi",
+   "names": [
+    "Great Spotted Kiwi"
+   ],
+   "views": 2872,
+   "tree": "base",
+   "family": "Apterygidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Apteryx mantelli",
+   "ott": null,
+   "gbif": "2495144",
+   "qid": "Q734829",
+   "article": "North Island brown kiwi",
+   "names": [
+    "North Island brown kiwi",
+    "North Island Brown Kiwi",
+    "Brown kiwi",
+    "Northern Brown Kiwi"
+   ],
+   "views": 4477,
+   "tree": "base",
+   "family": "Apterygidae",
+   "reason": "family not in the July family cut",
+   "note": "Open Tree treats it as a synonym of Apteryx australis; placed with its genus"
+  },
+  {
+   "sci": "Apteryx owenii",
+   "ott": 241844,
+   "gbif": "2495142",
+   "qid": "Q244197",
+   "article": "Little spotted kiwi",
+   "names": [
+    "Little Spotted Kiwi"
+   ],
+   "views": 3971,
+   "tree": "base",
+   "family": "Apterygidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Argas reflexus",
+   "ott": 528616,
+   "gbif": "2184876",
+   "qid": "Q1422368",
+   "article": "Argas reflexus",
+   "names": [],
+   "views": 1480,
+   "tree": "base",
+   "family": "Argasidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Arripis trutta",
+   "ott": 652351,
+   "gbif": "2380565",
+   "qid": "Q14245820",
+   "article": "Arripis trutta",
+   "names": [],
+   "views": 3287,
+   "tree": "base",
+   "family": "Arripidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Atrax robustus",
+   "ott": 1048351,
+   "gbif": "2145055",
+   "qid": "Q4661821",
+   "article": "Sydney funnel-web spider",
+   "names": [],
+   "views": 22459,
+   "tree": "base",
+   "family": "Atracidae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Hadronyche formidabilis",
+   "ott": 205982,
+   "gbif": "2145031",
+   "qid": "Q2342849",
+   "article": "Hadronyche formidabilis",
+   "names": [],
+   "views": 1988,
+   "tree": "base",
+   "family": "Atracidae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Bathysaurus ferox",
+   "ott": 712835,
+   "gbif": "2401415",
+   "qid": "Q5084535",
+   "article": "Deepsea lizardfish",
+   "names": [
+    "Deep-sea Lizardfish",
+    "Deepsea Lizardfish"
+   ],
+   "views": 1561,
+   "tree": "base",
+   "family": "Bathysauridae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Branchiostoma lanceolatum",
+   "ott": 801608,
+   "gbif": "5227671",
+   "qid": "Q2267046",
+   "article": "Branchiostoma lanceolatum",
+   "names": [
+    "amphioxus, lancelet"
+   ],
+   "views": 1457,
+   "tree": "base",
+   "family": "Branchiostomidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Salminus brasiliensis",
+   "ott": 419009,
+   "gbif": "2354769",
+   "qid": "Q311673",
+   "article": "Salminus brasiliensis",
+   "names": [],
+   "views": 3397,
+   "tree": "base",
+   "family": "Bryconidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Buphagus erythrorynchus",
+   "ott": 968664,
+   "gbif": "2489052",
+   "qid": "Q1081513",
+   "article": "Red-billed oxpecker",
+   "names": [
+    "Red-billed Oxpecker"
+   ],
+   "views": 1998,
+   "tree": "base",
+   "family": "Buphagidae",
+   "reason": "family not in the July family cut",
+   "ottSci": "Buphagus erythrorhynchus"
+  },
+  {
+   "sci": "Hyalinobatrachium dianae",
+   "ott": 5827966,
+   "gbif": "9244539",
+   "qid": "Q19321108",
+   "article": "Hyalinobatrachium dianae",
+   "names": [],
+   "views": 1203,
+   "tree": "base",
+   "family": "Centrolenidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Cephalotus follicularis",
+   "ott": 782242,
+   "gbif": "5576485",
+   "qid": "Q140898",
+   "article": "Australian pitcher plant",
+   "names": [
+    "Albany pitcher plant",
+    "Australian Pitcher Plant"
+   ],
+   "views": 2638,
+   "tree": "base",
+   "family": "Cephalotaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Cetorhinus maximus",
+   "ott": 73671,
+   "gbif": "2420726",
+   "qid": "Q185260",
+   "article": "Basking shark",
+   "names": [
+    "Basking shark",
+    "Basking Shark",
+    "basking shark"
+   ],
+   "views": 52263,
+   "tree": "base",
+   "family": "Cetorhinidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Chanos chanos",
+   "ott": 575844,
+   "gbif": "2406374",
+   "qid": "Q465261",
+   "article": "Milkfish",
+   "names": [],
+   "views": 13886,
+   "tree": "base",
+   "family": "Chanidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Corixa punctata",
+   "ott": 3480076,
+   "gbif": "5156063",
+   "qid": "Q145247",
+   "article": "Lesser water boatman",
+   "names": [],
+   "views": 1477,
+   "tree": "base",
+   "family": "Corixidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Coronula diadema",
+   "ott": 499772,
+   "gbif": "5166483",
+   "qid": "Q4302742",
+   "article": "Coronula diadema",
+   "names": [],
+   "views": 1502,
+   "tree": "base",
+   "family": "Coronulidae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Andricus kollari",
+   "ott": 271284,
+   "gbif": "1309600",
+   "qid": "Q2706000",
+   "article": "Andricus kollari",
+   "names": [],
+   "views": 1071,
+   "tree": "base",
+   "family": "Cynipidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Dichistius capensis",
+   "ott": 1036694,
+   "gbif": "2392263",
+   "qid": "Q3644227",
+   "article": "Galjoen",
+   "names": [],
+   "views": 1548,
+   "tree": "base",
+   "family": "Dichistiidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Dulus dominicus",
+   "ott": 33425,
+   "gbif": "2489266",
+   "qid": "Q845457",
+   "article": "Palmchat",
+   "names": [
+    "Palmchat"
+   ],
+   "views": 1765,
+   "tree": "base",
+   "family": "Dulidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Echinorhinus brucus",
+   "ott": 521344,
+   "gbif": "2421209",
+   "qid": "Q1297550",
+   "article": "Bramble shark",
+   "names": [
+    "Bramble shark",
+    "Bramble Shark",
+    "Spinous Shark",
+    "Spiny Shark"
+   ],
+   "views": 4176,
+   "tree": "base",
+   "family": "Echinorhinidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Eurypyga helias",
+   "ott": 86680,
+   "gbif": "2474332",
+   "qid": "Q601107",
+   "article": "Sunbittern",
+   "names": [
+    "Sunbittern"
+   ],
+   "views": 3173,
+   "tree": "base",
+   "family": "Eurypygidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Fouquieria columnaris",
+   "ott": 112595,
+   "gbif": "3874352",
+   "qid": "Q143016",
+   "article": "Fouquieria columnaris",
+   "names": [
+    "boojum tree"
+   ],
+   "views": 1556,
+   "tree": "base",
+   "family": "Fouquieriaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Fouquieria splendens",
+   "ott": 445124,
+   "gbif": "2927459",
+   "qid": "Q138966",
+   "article": "Fouquieria splendens",
+   "names": [
+    "ocotillo"
+   ],
+   "views": 5070,
+   "tree": "base",
+   "family": "Fouquieriaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Gerris lacustris",
+   "ott": 543700,
+   "gbif": "5154105",
+   "qid": "Q20863",
+   "article": "Gerris lacustris",
+   "names": [
+    "Common pond skater"
+   ],
+   "views": 1092,
+   "tree": "base",
+   "family": "Gerridae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Gigantura indica",
+   "ott": 763413,
+   "gbif": "2401641",
+   "qid": "Q14721240",
+   "article": "Telescopefish",
+   "names": [],
+   "views": 7387,
+   "tree": "base",
+   "family": "Giganturidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Gnetum gnemon",
+   "ott": 673436,
+   "gbif": "2653133",
+   "qid": "Q72368",
+   "article": "Gnetum gnemon",
+   "names": [
+    "buko",
+    "Spanish joint-fir"
+   ],
+   "views": 3716,
+   "tree": "base",
+   "family": "Gnetaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Gymnarchus niloticus",
+   "ott": 115490,
+   "gbif": "2402253",
+   "qid": "Q283274",
+   "article": "Gymnarchus niloticus",
+   "names": [
+    "Aba",
+    "Aba aba",
+    "Frankfish",
+    "Freshwater Rat-tail"
+   ],
+   "views": 1828,
+   "tree": "base",
+   "family": "Gymnarchidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Haliotis iris",
+   "ott": 780539,
+   "gbif": "4615966",
+   "qid": "Q5642423",
+   "article": "Haliotis iris",
+   "names": [
+    "blackfoot pāua",
+    "rainbow abalone"
+   ],
+   "views": 1161,
+   "tree": "base",
+   "family": "Haliotidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Heliotropium arborescens",
+   "ott": 22373,
+   "gbif": "2925807",
+   "qid": "Q159153",
+   "article": "Heliotropium arborescens",
+   "names": [
+    "garden heliotrope",
+    "Cherry-pie"
+   ],
+   "views": 1588,
+   "tree": "base",
+   "family": "Heliotropiaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Heliotropium indicum",
+   "ott": 1063716,
+   "gbif": "2925788",
+   "qid": "Q2249031",
+   "article": "Heliotropium indicum",
+   "names": [
+    "Indian heliotrope"
+   ],
+   "views": 2603,
+   "tree": "base",
+   "family": "Heliotropiaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Hirudo medicinalis",
+   "ott": 954042,
+   "gbif": "2308887",
+   "qid": "Q30041",
+   "article": "Hirudo medicinalis",
+   "names": [
+    "Medicinal leech",
+    "European Medicinal Leech",
+    "medicinal leech"
+   ],
+   "views": 8051,
+   "tree": "base",
+   "family": "Hirudinidae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Atherurus macrourus",
+   "ott": 173065,
+   "gbif": "5219891",
+   "qid": "Q301888",
+   "article": "Asiatic brush-tailed porcupine",
+   "names": [
+    "Asiatic Brush-tailed Porcupine"
+   ],
+   "views": 1265,
+   "tree": "base",
+   "family": "Hystricidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Icteria virens",
+   "ott": 998133,
+   "gbif": "2489989",
+   "qid": "Q787047",
+   "article": "Yellow-breasted chat",
+   "names": [
+    "Yellow-breasted Chat"
+   ],
+   "views": 2188,
+   "tree": "base",
+   "family": "Icteriidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Leiocephalus carinatus",
+   "ott": 696197,
+   "gbif": "5224691",
+   "qid": "Q2714054",
+   "article": "Leiocephalus carinatus",
+   "names": [
+    "Northern Curly-tailed Lizard"
+   ],
+   "views": 1639,
+   "tree": "base",
+   "family": "Leiocephalidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Lepidosiren paradoxa",
+   "ott": 199346,
+   "gbif": "2441263",
+   "qid": "Q1410142",
+   "article": "South American lungfish",
+   "names": [
+    "South American lungfish"
+   ],
+   "views": 1970,
+   "tree": "base",
+   "family": "Lepidosirenidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Leptosomus discolor",
+   "ott": 897867,
+   "gbif": "5228431",
+   "qid": "Q71118",
+   "article": "Cuckoo-roller",
+   "names": [
+    "Cuckoo-roller",
+    "Cuckoo Roller"
+   ],
+   "views": 2258,
+   "tree": "base",
+   "family": "Leptosomidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Lopholatilus chamaeleonticeps",
+   "ott": 986348,
+   "gbif": "2389833",
+   "qid": "Q198572",
+   "article": "Great northern tilefish",
+   "names": [
+    "Golden Tilefish",
+    "Great Northern Tilefish",
+    "Tilefish"
+   ],
+   "views": 1292,
+   "tree": "base",
+   "family": "Malacanthidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Mohoua ochrocephala",
+   "ott": 452017,
+   "gbif": "2482622",
+   "qid": "Q1066503",
+   "article": "Yellowhead (bird)",
+   "names": [
+    "Yellowhead",
+    "Mohua"
+   ],
+   "views": 1687,
+   "tree": "base",
+   "family": "Mohouidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Eptatretus stoutii",
+   "ott": 852671,
+   "gbif": "2498646",
+   "qid": "Q683492",
+   "article": "Pacific hagfish",
+   "names": [
+    "California Hagfish",
+    "Pacific Hagfish"
+   ],
+   "views": 1320,
+   "tree": "base",
+   "family": "Myxinidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Neoceratodus forsteri",
+   "ott": 773500,
+   "gbif": "2441266",
+   "qid": "Q782345",
+   "article": "Australian lungfish",
+   "names": [],
+   "views": 5714,
+   "tree": "base",
+   "family": "Neoceratodontidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Nepa cinerea",
+   "ott": 102383,
+   "gbif": "5152456",
+   "qid": "Q370289",
+   "article": "Nepa cinerea",
+   "names": [
+    "Water scorpion"
+   ],
+   "views": 1136,
+   "tree": "base",
+   "family": "Nepidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Notiomystis cincta",
+   "ott": 1097188,
+   "gbif": "2486950",
+   "qid": "Q939459",
+   "article": "Stitchbird",
+   "names": [
+    "Stitchbird"
+   ],
+   "views": 1970,
+   "tree": "base",
+   "family": "Notiomystidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Pantodon buchholzi",
+   "ott": 108350,
+   "gbif": "2402307",
+   "qid": "Q260106",
+   "article": "Freshwater butterflyfish",
+   "names": [
+    "Freshwater Butterflyfish",
+    "Freshwater Butterfly fish"
+   ],
+   "views": 1615,
+   "tree": "base",
+   "family": "Pantodontidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Panurus biarmicus",
+   "ott": 3599884,
+   "gbif": "2493367",
+   "qid": "Q192817",
+   "article": "Bearded reedling",
+   "names": [
+    "Bearded Reedling"
+   ],
+   "views": 5568,
+   "tree": "base",
+   "family": "Panuridae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Pulchriphyllium giganteum",
+   "ott": 508594,
+   "gbif": "11372595",
+   "qid": "Q695091",
+   "article": "Pulchriphyllium giganteum",
+   "names": [],
+   "views": 1245,
+   "tree": "base",
+   "family": "Phylliidae",
+   "reason": "family fame: group article read, no species above the floor",
+   "ottSci": "Phyllium giganteum"
+  },
+  {
+   "sci": "Physalia physalis",
+   "ott": 702294,
+   "gbif": "2264734",
+   "qid": "Q202526",
+   "article": "Portuguese man o' war",
+   "names": [
+    "Portuguese man o' war"
+   ],
+   "views": 81329,
+   "tree": "base",
+   "family": "Physaliidae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Pluvianus aegyptius",
+   "ott": 242771,
+   "gbif": "2480762",
+   "qid": "Q835119",
+   "article": "Egyptian plover",
+   "names": [
+    "Egyptian Plover",
+    "Crocodile-bird"
+   ],
+   "views": 3308,
+   "tree": "base",
+   "family": "Pluvianidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Pristiophorus cirratus",
+   "ott": 1095624,
+   "gbif": "2417818",
+   "qid": "Q1805360",
+   "article": "Longnose sawshark",
+   "names": [
+    "Common Sawshark",
+    "Longnose Sawshark"
+   ],
+   "views": 1309,
+   "tree": "base",
+   "family": "Pristiophoridae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Protopterus aethiopicus",
+   "ott": 199355,
+   "gbif": "4287144",
+   "qid": "Q257796",
+   "article": "Marbled lungfish",
+   "names": [],
+   "views": 2221,
+   "tree": "base",
+   "family": "Protopteridae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Protopterus annectens",
+   "ott": 199334,
+   "gbif": "2441257",
+   "qid": "Q512042",
+   "article": "West African lungfish",
+   "names": [
+    "African Lungfish",
+    "Lungfish",
+    "Mudfish",
+    "Tana Lungfish",
+    "West African Lungfish"
+   ],
+   "views": 4039,
+   "tree": "base",
+   "family": "Protopteridae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Planococcus citri",
+   "ott": 603468,
+   "gbif": "5164206",
+   "qid": "Q206556",
+   "article": "Planococcus citri",
+   "names": [],
+   "views": 1034,
+   "tree": "base",
+   "family": "Pseudococcidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Lialis burtonis",
+   "ott": 24142,
+   "gbif": "2472838",
+   "qid": "Q781959",
+   "article": "Burton's legless lizard",
+   "names": [
+    "Burton’s legless lizard"
+   ],
+   "views": 1397,
+   "tree": "base",
+   "family": "Pygopodidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Sagittarius serpentarius",
+   "ott": 1036186,
+   "gbif": "5229409",
+   "qid": "Q168748",
+   "article": "Secretarybird",
+   "names": [
+    "Secretarybird",
+    "Secretary Bird"
+   ],
+   "views": 37520,
+   "tree": "base",
+   "family": "Sagittariidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Sparisoma cretense",
+   "ott": 686645,
+   "gbif": "2393905",
+   "qid": "Q589463",
+   "article": "Sparisoma cretense",
+   "names": [
+    "Parrotfish"
+   ],
+   "views": 1352,
+   "tree": "base",
+   "family": "Scaridae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Scopus umbretta",
+   "ott": 464704,
+   "gbif": "5229154",
+   "qid": "Q652151",
+   "article": "Hamerkop",
+   "names": [
+    "Hamerkop"
+   ],
+   "views": 10280,
+   "tree": "base",
+   "family": "Scopidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Shinisaurus crocodilurus",
+   "ott": 651194,
+   "gbif": "2448242",
+   "qid": "Q302215",
+   "article": "Chinese crocodile lizard",
+   "names": [
+    "Chinese crocodile lizard",
+    "Chinese Crocodile Lizard"
+   ],
+   "views": 2881,
+   "tree": "base",
+   "family": "Shinisauridae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Siniperca chuatsi",
+   "ott": 399519,
+   "gbif": "2380448",
+   "qid": "Q580475",
+   "article": "Siniperca chuatsi",
+   "names": [],
+   "views": 2343,
+   "tree": "base",
+   "family": "Sinipercidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Steatornis caripensis",
+   "ott": 701548,
+   "gbif": "2497150",
+   "qid": "Q213785",
+   "article": "Oilbird",
+   "names": [
+    "Oilbird"
+   ],
+   "views": 11631,
+   "tree": "base",
+   "family": "Steatornithidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Stegostoma fasciatum",
+   "ott": 122336,
+   "gbif": "2417450",
+   "qid": "Q169468",
+   "article": "Zebra shark",
+   "names": [
+    "Leopard shark",
+    "Zebra Shark"
+   ],
+   "views": 8077,
+   "tree": "base",
+   "family": "Stegostomatidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Thryonomys swinderianus",
+   "ott": 692678,
+   "gbif": "2437636",
+   "qid": "Q932685",
+   "article": "Greater cane rat",
+   "names": [
+    "Greater Cane Rat"
+   ],
+   "views": 2390,
+   "tree": "base",
+   "family": "Thryonomyidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Eudromia elegans",
+   "ott": 292461,
+   "gbif": "5228704",
+   "qid": "Q843185",
+   "article": "Elegant crested tinamou",
+   "names": [
+    "Elegant Crested Tinamou",
+    "Elegant Crested-Tinamou"
+   ],
+   "views": 1045,
+   "tree": "base",
+   "family": "Tinamidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Toxotes jaculatrix",
+   "ott": 712588,
+   "gbif": "2382436",
+   "qid": "Q1522625",
+   "article": "Banded archerfish",
+   "names": [
+    "Banded archerfish",
+    "Brackish archerfish",
+    "Silver archerfish",
+    "Banded Archerfish"
+   ],
+   "views": 1008,
+   "tree": "base",
+   "family": "Toxotidae",
+   "reason": "family fame: group article read, no species above the floor"
+  },
+  {
+   "sci": "Welwitschia mirabilis",
+   "ott": 47947,
+   "gbif": "5275521",
+   "qid": "Q156926",
+   "article": "Welwitschia",
+   "names": [],
+   "views": 14025,
+   "tree": "base",
+   "family": "Welwitschiaceae",
+   "reason": "hand-picked (2026-11-09 list)"
+  },
+  {
+   "sci": "Hypophthalmichthys molitrix",
+   "ott": 35786,
+   "gbif": "2362473",
+   "qid": "Q76115",
+   "article": "Silver carp",
+   "names": [
+    "silver carp"
+   ],
+   "views": 6034,
+   "tree": "base",
+   "family": "Xenocyprididae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Hypophthalmichthys nobilis",
+   "ott": 429101,
+   "gbif": "2362486",
+   "qid": "Q754164",
+   "article": "Bighead carp",
+   "names": [
+    "Bighead Carp",
+    "bighead"
+   ],
+   "views": 5046,
+   "tree": "base",
+   "family": "Xenocyprididae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Apteryx australis",
+   "ott": 241834,
+   "gbif": "2495145",
+   "qid": "Q667778",
+   "article": "Southern brown kiwi",
+   "names": [
+    "Southern Brown Kiwi",
+    "Tokoeka"
+   ],
+   "views": 2385,
+   "tree": "rich",
+   "family": "Apterygidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Apteryx rowi",
+   "ott": 165688,
+   "gbif": "2495141",
+   "qid": "Q927358",
+   "article": "Okarito kiwi",
+   "names": [
+    "Okarito Kiwi",
+    "Okarito Brown Kiwi"
+   ],
+   "views": 2727,
+   "tree": "rich",
+   "family": "Apterygidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Buphagus africanus",
+   "ott": 981203,
+   "gbif": "2489053",
+   "qid": "Q1466229",
+   "article": "Yellow-billed oxpecker",
+   "names": [
+    "Yellow-billed Oxpecker"
+   ],
+   "views": 1339,
+   "tree": "rich",
+   "family": "Buphagidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Dromas ardeola",
+   "ott": 383929,
+   "gbif": "5229199",
+   "qid": "Q213836",
+   "article": "Crab-plover",
+   "names": [
+    "Crab-plover"
+   ],
+   "views": 1012,
+   "tree": "rich",
+   "family": "Dromadidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Echinorhinus cookei",
+   "ott": 1026510,
+   "gbif": "2421215",
+   "qid": "Q140379",
+   "article": "Prickly shark",
+   "names": [
+    "Prickly shark",
+    "Prickly Shark",
+    "Spinous Shark"
+   ],
+   "views": 1049,
+   "tree": "rich",
+   "family": "Echinorhinidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Ifrita kowaldi",
+   "ott": 242575,
+   "gbif": "2495069",
+   "qid": "Q197959",
+   "article": "Blue-capped ifrit",
+   "names": [
+    "Blue-capped Ifrit",
+    "Ifrit"
+   ],
+   "views": 1416,
+   "tree": "rich",
+   "family": "Ifritidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Pedionomus torquatus",
+   "ott": 163953,
+   "gbif": "5229423",
+   "qid": "Q665606",
+   "article": "Plains-wanderer",
+   "names": [
+    "Plains-wanderer"
+   ],
+   "views": 1105,
+   "tree": "rich",
+   "family": "Pedionomidae",
+   "reason": "family not in the July family cut"
+  },
+  {
+   "sci": "Protopterus amphibius",
+   "ott": 748751,
+   "gbif": "2441253",
+   "qid": "Q2492821",
+   "article": "Gilled lungfish",
+   "names": [
+    "East-coast Lungfish"
+   ],
+   "views": 1247,
+   "tree": "rich",
+   "family": "Protopteridae",
+   "reason": "family not in the July family cut"
+  }
+ ]
+}

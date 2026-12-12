@@ -64,6 +64,18 @@ for (let i = 0; i < unresolved.length; i += 250) {
     if (exact.length === 1) ottByName.set(res.name, exact[0].taxon.ott_id);
   }
 }
+// A hand-added species (scripts/added-species.json) that Open Tree files only as a synonym takes
+// the lineage of the species it is filed under: the North Island brown kiwi is a synonym of the
+// southern brown kiwi there (a subspecies of it), and its genus is the same. Unlisted species stay unclassified.
+const addedSci = new Set(JSON.parse(readFileSync(resolve(ROOT, "scripts/added-species.json"), "utf8")).species.map((s) => s.sci));
+const synOnly = wanted.filter((s) => !ottByName.has(s) && addedSci.has(s));
+if (synOnly.length) {
+  const doc = await post("/tnrs/match_names", { names: synOnly, do_approximate_matching: false });
+  for (const res of doc?.results ?? []) {
+    const syn = (res.matches ?? []).filter((m) => m.is_synonym && m.score === 1 && /^(sub)?species$/.test(m.taxon?.rank ?? ""));
+    if (syn.length === 1) ottByName.set(res.name, syn[0].taxon.ott_id);
+  }
+}
 
 let done = 0, missing = 0;
 const work = wanted.filter((s) => ottByName.has(s));
@@ -76,7 +88,9 @@ async function worker() {
     const r = await post("/taxonomy/taxon_info", { ott_id: ottByName.get(sci), include_lineage: true });
     if (!r?.lineage?.length) { missing++; continue; }
     source ??= r.source;
-    const chain = r.lineage; // nearest first
+    // Nearest first. A species filed as a subspecies (above) starts at its genus, not at a species.
+    let chain = r.lineage;
+    while (chain.length && /species/.test(chain[0].rank ?? "")) chain = chain.slice(1);
     species[sci] = chain[0].ott_id;
     chain.forEach((t, k) => {
       taxa[t.ott_id] = [t.name, t.rank, chain[k + 1]?.ott_id ?? null];

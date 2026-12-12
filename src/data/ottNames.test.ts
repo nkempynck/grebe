@@ -3,6 +3,7 @@ import taxonomy from "./taxonomy.json";
 import augment from "./taxonomyAugment.json";
 import { richNodes, type AugmentDoc } from "./richTree";
 import lineages from "../../scripts/ott-lineages.json";
+import clements from "../../scripts/clements-ranks.json";
 import type { TaxonNode } from "../core";
 
 // Every name patch-ott-names gave must still hold on the shipped trees. Each tree is named by its
@@ -12,6 +13,10 @@ import type { TaxonNode } from "../core";
 // Tree classifies outside it. A rebuild that moves a species in or out would make a name a claim
 // the data no longer supports; this catches it.
 const L = lineages as unknown as { species: Record<string, number>; taxa: Record<string, [string, string, number | null]> };
+// As in patch-ott-names: a bird OTT files in another family than eBird/Clements does not count
+// for (or against) that OTT family.
+const C = clements as unknown as { species: Record<string, number[]>; taxa: [string, string][] };
+const clementsFamily = (sci: string) => { const i = C.species[sci]; return i ? C.taxa[i[1]][1] : null; };
 const baseNodes = (taxonomy as { nodes: TaxonNode[] }).nodes;
 const baseById = new Map(baseNodes.map((n) => [n.id, n]));
 
@@ -21,7 +26,11 @@ function wrongNames(nodes: TaxonNode[], rich: boolean) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const under = (id: string): string[] => (byId.get(id)?.rank === "species" ? [id] : (kids.get(id) ?? []).flatMap(under));
   const inTaxon = (sci: string, taxon: string) => {
-    for (let t: number | null | undefined = L.species[sci]; t != null; t = L.taxa[t]?.[2]) if (`ott${t}` === taxon) return true;
+    const cf = clementsFamily(sci);
+    for (let t: number | null | undefined = L.species[sci]; t != null; t = L.taxa[t]?.[2]) {
+      if (`ott${t}` !== taxon) continue;
+      return !(cf && L.taxa[t][1] === "family" && L.taxa[t][0] !== cf);
+    }
     return false;
   };
   const named = nodes.filter((n) => n.ottTaxon);

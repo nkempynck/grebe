@@ -130,8 +130,10 @@ async function resolveByProperty(ids, prop, store, label) {
       : `SELECT ?k ?inat WHERE { VALUES ?t { ${values} } ?t wdt:P3151 ?inat . BIND(STRAFTER(STR(?t), "entity/") AS ?k) }`;
     const rows = await sparql(q);
     if (rows) for (const b of rows) store[b.k.value] = b.inat.value;
-    // A key with no answer is cached as null so a re-run does not ask Wikidata again.
-    for (const id of part) store[id] ??= null;
+    // A key with no answer is cached as null so a re-run does not ask Wikidata again. A failed
+    // query is no answer: those keys stay unresolved for the next run.
+    if (rows) for (const id of part) store[id] ??= null;
+    else console.error(`  WDQS chunk failed, ${part.length} ids left for a re-run`);
     done += part.length;
     process.stderr.write(`  ${done}/${todo.length}\r`);
     flush();

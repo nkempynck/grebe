@@ -33,7 +33,7 @@ export interface MosaicTopGroup {
 
 /** Most groups are ONE clade, and their chip narrows straight to that node — Mammals is
  *  Mammalia and nothing else. Fish and Other animals cannot be: no node in this tree holds the
- *  ray-finned fish, the sharks, the lampreys and the coelacanth without also holding every
+ *  ray-finned fish, the sharks, the lampreys, the coelacanth and the lungfish without also holding every
  *  land vertebrate, and "the invertebrates" is not a clade at all. Those two narrow to the
  *  GROUP, which then offers its clades as the next step. */
 export const MOSAIC_TOP_GROUPS: MosaicTopGroup[] = [
@@ -52,6 +52,7 @@ export const MOSAIC_TOP_GROUPS: MosaicTopGroup[] = [
       { sci: "Chondrichthyes", label: "Sharks & rays" },
       { sci: "Cyclostomata", label: "Lampreys & hagfish" },
       { sci: "Coelacanthimorpha", label: "Coelacanths" },
+      { sci: "Dipnoi", label: "Lungfish" },
     ],
   },
   { key: "insects", label: "Insects", clades: [{ sci: "Insecta" }] },
@@ -69,6 +70,7 @@ export const MOSAIC_TOP_GROUPS: MosaicTopGroup[] = [
       { sci: "Nematoda", label: "Roundworms" },
       { sci: "Myriapoda", label: "Centipedes & millipedes" },
       { sci: "Tunicata", label: "Sea squirts & salps" },
+      { sci: "Cephalochordata", label: "Lancelets" },
       { sci: "Porifera", label: "Sponges" },
       { sci: "Branchiopoda", label: "Water fleas" },
       { sci: "Cirripedia", label: "Barnacles" },

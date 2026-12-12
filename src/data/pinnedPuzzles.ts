@@ -159,6 +159,8 @@ const lineageResolver: Resolver<"lineage"> = {
   // v6 (2026-12-11): no Lineage code change. Base birds are regrouped to follow their Clements
   //   genus and family, and the base names now come from the current naming steps (sourced names
   //   added where true, false ones dropped), which moves scopes, targets and draws. → re-pin.
+  //   Same version: the species of scripts/added-species.json joined before anything was pinned
+  //   at v6.
   version: 6,
   compute(tree, date) {
     const rules = resolveDailyRules(date);
@@ -309,6 +311,8 @@ const kinshipResolver: Resolver<"kinship"> = {
   // v19 (2026-12-11): no code change. The rich tree is rebuilt from Open Tree's synthesis over
   //   every species (weak bird placements follow Clements), and joined labels that stopped
   //   describing their clade are dropped while 43 new ones are added. → re-pin un-played dates.
+  //   Same version: the species of scripts/added-species.json joined before anything was pinned
+  //   at v19.
   version: 19,
   compute(tree, date) {
     const board = gridBoardFor(tree, date);
@@ -453,6 +457,7 @@ const branchesResolver: Resolver<"branches"> = {
   // v20 (2026-10-05): a returning group shows species not seen in the last 75 days; family bags in
   //   the rich tree resolved. → re-pin un-played future dates.
   // v21 (2026-12-11): no code change; the rich tree is rebuilt (see Kinship v19). → re-pin.
+  //   Same version for the added species (see Kinship v19).
   version: 21,
   compute(tree, date) {
     const board = branchesBoardFor(tree, date);
@@ -492,7 +497,8 @@ const mosaicResolver: Resolver<"mosaic"> = {
   //   answers out of the draw instead of re-rolling, and a repeat now records `photo` so it
   //   shows a different picture. → re-pin un-played future dates.
   // v7 (2026-12-11): no Mosaic code change; the base tree changed (see Lineage v6), which moves
-  //   the drill levels and the pool. → re-pin un-played future dates.
+  //   the drill levels and the pool. → re-pin un-played future dates. Same version for the
+  //   added species (see Lineage v6), four of which enter the pool.
   version: 7,
   compute(tree, date, opts) {
     const scopeRootId = mosaicScopeId(tree);

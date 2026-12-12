@@ -84,6 +84,9 @@ if (limit) species = species.slice(0, limit);
 
 const inset = JSON.parse(readFileSync(resolve(C, "sel-inset.json"), "utf8"));
 const gbifOf = new Map(inset.map((s) => [s.sci, s.gbif]));
+// Species added by hand after the selection (scripts/added-species.json) are not in sel-inset.
+const added = JSON.parse(readFileSync(resolve(ROOT, "scripts/added-species.json"), "utf8")).species;
+for (const s of added) if (!gbifOf.has(s.sci)) gbifOf.set(s.sci, s.gbif);
 
 // ---- fetch, cached on disk ----
 // Tuning the threshold is an iterative business and the occurrence record does not change

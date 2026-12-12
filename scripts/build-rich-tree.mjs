@@ -11,8 +11,10 @@
 // THE FILES. taxonomyAugment.json holds the nodes only the rich tree has, plus `reparent`: base
 // node id -> its parent in the rich tree, for the base nodes a rich-only node now sits above.
 // scripts/rich-tree.mjs and src/data/richTree.ts assemble it. taxonomy.json (the base) changes
-// only where birds are regrouped to follow Clements (below): it takes the new parents and any new
-// group it needs, so the base stays the rich tree's subset.
+// only where birds are regrouped to follow Clements (below), and where species from
+// scripts/added-species.json join it: it takes the new parents and any new group it needs, so
+// the base stays the rich tree's subset. For an added base species that group is every rich node
+// between it and its nearest base ancestor that is named or would hold two base nodes.
 //
 // IDS ARE KEPT. Pinned boards name augment clades by id, so an augment genus or family that is
 // still a clade takes over its node (auggen_Chlamydera, not the synthetic ott107080), and one that
@@ -34,9 +36,10 @@
 // neutral: it neither splits a group nor joins one.
 //
 // Species not in the newick keep the genus clade of their relatives, else their old position.
+// An added species with no OTT id (a synonym in Open Tree) is placed with its genus.
 //   node scripts/build-rich-tree.mjs [--dry]
 //   reads: node_modules/.cache/sel-topology.json, src/data/{taxonomy,taxonomyAugment}.json,
-//          scripts/{ott-lineages,clements-ranks}.json
+//          scripts/{ott-lineages,clements-ranks,added-species}.json
 //   writes: src/data/taxonomyAugment.json, and src/data/taxonomy.json when the base changes
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -100,8 +103,13 @@ const oldSpeciesUnder = (id) => (old.get(id)?.rank === "species" ? [id] : (oldKi
 const oldAncestors = (id) => { const o = []; for (let c = old.get(id)?.parentId; c; c = old.get(c)?.parentId) o.push(c); return o; };
 
 // ---- 1. topology ----
+// Hand-reviewed additions (scripts/added-species.json, written in by add-species.mjs). An added
+// base species Open Tree cannot place is placed with its genus, as an augment species is.
+const added = read("scripts/added-species.json").species;
+const unplacedAdded = new Set(added.filter((s) => s.tree === "base" && s.ott == null).map((s) => s.gbif));
 const tips = new Map();
 for (const s of base.filter((n) => n.rank === "species")) {
+  if (unplacedAdded.has(s.id)) continue;
   const o = topo.ottByName[s.sciName];
   if (o == null || tips.has(o)) throw new Error(`base species ${s.sciName} not placeable in the newick; the base and the newick disagree`);
   tips.set(o, s.id);
@@ -112,8 +120,8 @@ for (const s of oldAug.filter((n) => n.rank === "species")) {
 }
 const R = flatten(parseNewick(topo.newick), tips);
 // No Open Tree id, an id another species took, or an id the newick does not hold.
-const fallback = oldAug.filter((n) => n.rank === "species" && !R.has(n.id));
-for (const b of base) if (!R.has(b.id)) throw new Error(`base node ${b.id} (${b.sciName}) missing from the rich topology`);
+const fallback = [...oldAug.filter((n) => n.rank === "species" && !R.has(n.id)), ...base.filter((n) => unplacedAdded.has(n.id))];
+for (const b of base) if (!R.has(b.id) && !unplacedAdded.has(b.id)) throw new Error(`base node ${b.id} (${b.sciName}) missing from the rich topology`);
 
 // mutable indexes over R
 let kids, leafCache;
@@ -345,6 +353,22 @@ for (const id of [...gathered].sort((a, b) => depthR(b) - depthR(a) || (a < b ? 
   const prev = baseDoc.nodes.find((n) => n.id === id);
   baseById.set(id, prev ? { ...prev } : { id, sciName: "", rank: "clade", parentId: null });
 }
+// An added base species brings the groups the base would have had for it, by assemble's rule:
+// between it and its nearest base ancestor, every named node, and every node that now holds two
+// or more base nodes. Innermost first, so a node just taken counts for the ones above it. Ids,
+// names and ranks come from the synthetic tree, or from the augment when the node was a rich-only
+// group already.
+const addedBase = added.filter((s) => s.tree === "base" && R.has(s.gbif)).map((s) => s.gbif);
+const between = new Set();
+for (const id of addedBase) for (const a of ancestors(id)) { if (baseById.has(a)) break; between.add(a); }
+let addedGroups = 0;
+for (const id of [...between].sort((a, b) => depthR(b) - depthR(a) || (a < b ? -1 : 1))) {
+  const name = R.get(id).name || old.get(id)?.sciName;
+  if (!name && baseKidsUnder(id).length < 2) continue;
+  const prev = baseDoc.nodes.find((n) => n.id === id) ?? oldAug.find((n) => n.id === id);
+  baseById.set(id, prev ? { ...prev } : { id, sciName: name ?? "", rank: name ? rankOfOtt(id, name) : "clade", parentId: null });
+  addedGroups++;
+}
 const newBaseParent = (id) => ancestors(id).find((a) => baseById.has(a)) ?? null;
 const nextBase = [];
 for (const n of baseDoc.nodes) {
@@ -352,13 +376,14 @@ for (const n of baseDoc.nodes) {
   if (!b) continue; // a regrouping node from a previous run the base no longer needs
   nextBase.push(n.parentId ? { ...b, parentId: newBaseParent(n.id) } : b);
 }
-for (const id of [...baseById.keys()].filter((id) => id.startsWith(GATHER) && !baseDoc.nodes.some((n) => n.id === id)).sort())
+const inFile = new Set(baseDoc.nodes.map((n) => n.id));
+for (const id of [...baseById.keys()].filter((id) => !inFile.has(id)).sort())
   nextBase.push({ ...baseById.get(id), parentId: newBaseParent(id) });
 const baseChanged = JSON.stringify(nextBase) !== JSON.stringify(baseDoc.nodes);
 const baseMoved = nextBase.filter((n) => { const o = baseDoc.nodes.find((x) => x.id === n.id); return !o || o.parentId !== n.parentId; }).length;
 base = nextBase;
 baseById = new Map(base.map((n) => [n.id, n]));
-console.log(`  base nodes with a new parent or new to the base: ${baseMoved}`);
+console.log(`  base nodes with a new parent or new to the base: ${baseMoved} (${addedGroups} groups for added species)`);
 
 // ---- 5. fields ----
 const oldAugById = new Map(oldAug.map((n) => [n.id, n]));

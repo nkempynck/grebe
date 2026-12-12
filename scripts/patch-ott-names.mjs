@@ -34,9 +34,19 @@ const kids = new Map();
 for (const n of all) if (n.parentId != null) (kids.get(n.parentId) ?? kids.set(n.parentId, []).get(n.parentId)).push(n.id);
 
 // Species -> set of OTT taxon ids it belongs to.
+// Birds follow Clements. Where OTT files a bird in a different family than eBird/Clements (the
+// stitchbird in Meliphagidae, which Clements and the synthetic tree both put beside the
+// wattlebirds), OTT's family says nothing about that bird: it neither earns nor blocks that name.
+// Every other group of its OTT lineage still counts: the reed warblers are in Sylvioidea and the
+// buntings in Emberizini whichever family holds them.
+const clements = JSON.parse(readFileSync(resolve(ROOT, "scripts/clements-ranks.json"), "utf8"));
+const clementsFamily = (sci) => { const i = clements.species[sci]; return i ? clements.taxa[i[1]][1] : null; };
 const lineageOf = (sci) => {
-  const out = [];
+  let out = [];
   for (let t = ott.species[sci]; t != null; t = ott.taxa[t]?.[2]) out.push(String(t));
+  const cf = clementsFamily(sci);
+  const fi = cf ? out.findIndex((t) => ott.taxa[t]?.[1] === "family") : -1;
+  if (fi >= 0 && ott.taxa[out[fi]][0] !== cf) out = [...out.slice(0, fi), ...out.slice(fi + 1)];
   return out.length ? out : null;
 };
 const species = all.filter((n) => n.rank === "species");
