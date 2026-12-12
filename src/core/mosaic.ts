@@ -151,8 +151,8 @@ export function mosaicAidsFor(dateKey: string): MosaicAids {
  *  first staged week, and none is a puzzle: a pixelated grass is indistinguishable from any
  *  other pixelated grass, and nobody pictures a nematode. Fame selects for article popularity,
  *  which for a crop has nothing to do with whether its photograph is recognisable. Restricting
- *  the pool is the honest fix; the character table keeps its plant rules for GUESSES, which
- *  stay unrestricted. */
+ *  the pool is the honest fix. Guesses are held to the same scope (MosaicGame): a plant guess
+ *  could only tell you what you already know, that the answer is not a plant. */
 export const MOSAIC_SCOPE_SCI = "Metazoa";
 
 /** The animal root, or the whole tree if this snapshot has no Metazoa node. */

@@ -7,11 +7,11 @@
 // never a disabled control explaining what you are not allowed to do.
 import { useEffect, useMemo, useState } from "react";
 import type { Tree, GameConfig, GuessResult } from "../core";
-import { isAncestor, resolveGuess, suggestGuesses } from "../core";
+import { isAncestor, isInScope, resolveGuess, suggestGuesses } from "../core";
 import { CHARACTERS } from "../core/mosaicChars";
 import { dailyNumber } from "../core";
 import { mosaicShareRow, gameUrl } from "./share";
-import { MOSAIC_LAUNCH } from "../core/mosaic";
+import { MOSAIC_LAUNCH, mosaicScopeId } from "../core/mosaic";
 import type { MosaicProximityMode } from "../core/mosaic";
 import { geoCell, regionLabels } from "../data/geo";
 import { useMosaicGame, type MosaicComplete } from "../hooks/useMosaicGame";
@@ -93,6 +93,7 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
     if (!tree) return;
     const node = id ? tree.byId.get(id) : resolveGuess(tree, text);
     if (!node) { setReject(`No organism called “${text.trim()}”.`); return; }
+    if (!isInScope(tree, config, node.id)) { setReject(`${node.common ?? node.sciName} is not an animal.`); return; }
     if (g.focusCladeId && !isAncestor(tree, g.focusCladeId, node.id)) {
       const scope = g.path.length ? g.path[g.path.length - 1].label : "this group";
       setReject(`${node.common ?? node.sciName} is not in ${scope}.`);
@@ -105,8 +106,9 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
     g.guess(node.id);
   };
 
+  // Every Mosaic answer is an animal (MOSAIC_SCOPE_SCI), so the guess box offers animals only.
   const config: GameConfig = useMemo(
-    () => ({ scopeRootId: tree?.rootId ?? "life", winWithin: 0 }),
+    () => ({ scopeRootId: tree ? mosaicScopeId(tree) : "life", winWithin: 0 }),
     [tree]
   );
   // GuessInput only reads ids off this, to grey out what has already been tried.
@@ -437,7 +439,7 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
                       on Foxglove, Fox moth and Foxface rabbitfish and never reached Red fox or
                       Arctic fox — and clades were being dropped after the slice, not before. */}
                   {suggestGuesses(tree, lookup, 400)
-                    .filter((n) => (tree.childrenOf.get(n.id) ?? []).length === 0)
+                    .filter((n) => (tree.childrenOf.get(n.id) ?? []).length === 0 && isInScope(tree, config, n.id))
                     .slice(0, 40)
                     .map((n) => (
                       <button key={n.id} className="mosaic-cand" onClick={() => setLooked(n.id)}>
