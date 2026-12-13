@@ -25,6 +25,27 @@ import { DiscussionPanel } from "./DiscussionPanel";
 import { Leaderboard } from "./Leaderboard";
 import { LeaderboardNudge } from "./LeaderboardNudge";
 import { ResultBlock } from "./ResultBlock";
+import { PhotoZoom, usePhotoCredit, usePhotoPager } from "./PhotoZoom";
+import { fetchImageAlternates, fetchWikiImage, type WikiImage } from "../data/wikipedia";
+import type { TaxonNode } from "../core/types";
+
+/** A guessed species' photo at a size that only says "there is a picture here". Tapping it
+ *  opens the full set, so a guess can be held up against the tiles. Renders nothing for a
+ *  species with no photo. */
+function GuessThumb({ node, onOpen }: { node: TaxonNode; onOpen: () => void }) {
+  const [img, setImg] = useState<WikiImage | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchWikiImage(node).then((i) => { if (live) setImg(i); });
+    return () => { live = false; };
+  }, [node]);
+  if (!img) return null;
+  return (
+    <button type="button" className="mosaic-guess-thumb" onClick={onOpen} aria-label={`Photos of ${node.common ?? node.sciName}`} title="Photos">
+      <img src={img.thumb} alt="" loading="lazy" />
+    </button>
+  );
+}
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Same bands, same words as Lineage's ramp — see DIFFICULTY in data/dailySchedule. */
@@ -116,6 +137,23 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
     () => g.guesses.map((x) => ({ guess: x.node }) as unknown as GuessResult),
     [g.guesses]
   );
+
+  // The guessed species whose photos are open, and every photo we hold of it. Loaded on open,
+  // as in Kinship: most guesses are never looked at.
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const [peekAlts, setPeekAlts] = useState<WikiImage[]>([]);
+  useEffect(() => {
+    const node = peekId ? tree?.byId.get(peekId) : null;
+    if (!node) { setPeekAlts([]); return; }
+    let live = true;
+    fetchImageAlternates(node).then((a) => { if (live) setPeekAlts(a); });
+    return () => { live = false; };
+  }, [peekId, tree, devSettings.photoSource]);
+  // A new animal closes whatever was open.
+  useEffect(() => { setPeekId(null); }, [g.answerId]);
+  const peekPager = usePhotoPager(peekAlts, peekId);
+  const peekCredit = usePhotoCredit(peekPager.image);
+  const peekNode = peekId ? tree?.byId.get(peekId) : null;
 
   if (!tree) return <p className="empty">Loading…</p>;
 
@@ -307,7 +345,10 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
             <tbody>
               {g.guesses.map((row) => (
                 <tr key={row.node.id} className={row.correct ? "hit" : ""}>
-                  <th scope="row">{row.node.common ?? row.node.sciName}</th>
+                  <th scope="row">
+                    <GuessThumb node={row.node} onOpen={() => setPeekId(row.node.id)} />
+                    {row.node.common ?? row.node.sciName}
+                  </th>
                   <td className="prox">
                     {aids.proximity !== "degrees" && <span>{row.proximity}</span>}
                     {aids.proximity !== "named" && <span className="prox-deg">{row.degrees}°</span>}
@@ -331,6 +372,16 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
             </tbody>
           </table>
         </div>
+      )}
+
+      {peekNode && (peekPager.image ?? peekAlts[0]) && (
+        <PhotoZoom
+          src={(peekPager.image ?? peekAlts[0]).full}
+          caption={peekNode.common ?? peekNode.sciName}
+          credit={peekCredit}
+          controls={peekPager.controls}
+          onClose={() => setPeekId(null)}
+        />
       )}
 
       {!done && ready && (

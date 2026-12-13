@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fetchImageCredit, type WikiCredit, type WikiImage } from "../data/wikipedia";
 
@@ -83,7 +83,7 @@ export function usePhotoCredit(image: WikiImage | null): WikiCredit | null {
  *      transform, not to the viewport. The answer reveal's card keeps one from its
  *      entrance animation (fill-mode `both`), so a zoom opened from the hero photo
  *      would have been trapped inside that card. */
-export function PhotoZoom({ src, caption, credit, onClose }: { src: string; caption?: string | null; credit?: WikiCredit | null; onClose: () => void }) {
+export function PhotoZoom({ src, caption, credit, controls, onClose }: { src: string; caption?: string | null; credit?: WikiCredit | null; controls?: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -112,6 +112,7 @@ export function PhotoZoom({ src, caption, credit, onClose }: { src: string; capt
       <img src={src} alt={caption ?? ""} />
       <span className="photo-zoom-cap">
         {caption ? `${caption} · tap to close` : "tap to close"}
+        {controls}
         <PhotoCredit credit={credit} />
       </span>
     </div>,

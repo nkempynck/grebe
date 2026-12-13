@@ -2792,6 +2792,12 @@ a.announce-go { text-decoration: none; }
 .mosaic-table th, .mosaic-table td { padding: .35rem .5rem; text-align: center; white-space: nowrap; }
 .mosaic-table thead th { font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
 .mosaic-table tbody th { text-align: left; font-weight: 600; }
+/* Just big enough to say a picture is there; the overlay is where it gets looked at. */
+.mosaic-guess-thumb {
+  display: inline-block; vertical-align: middle; margin-right: .35rem;
+  padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0;
+}
+.mosaic-guess-thumb img { width: 18px; height: 18px; object-fit: cover; border-radius: 3px; }
 .mosaic-table td.yes { background: rgba(46,125,91,.22); }
 .mosaic-table td.no  { background: rgba(140,140,140,.14); opacity: .65; }
 .mosaic-table td.na  { opacity: .35; }
