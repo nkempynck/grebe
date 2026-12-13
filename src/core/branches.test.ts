@@ -81,6 +81,7 @@ describe("shared-word floor", () => {
     expect(sharedWordFloor(1)).toBe(2);
     expect(sharedWordFloor(4)).toBe(3);
     expect(sharedWordFloor(7)).toBe(4);
+    expect(sharedWordFloor(6)).toBe(3); // Saturday a step gentler than Sunday
   });
 
   it("packs more look-alike names on hard days than easy ones", () => {

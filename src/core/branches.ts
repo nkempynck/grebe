@@ -146,12 +146,15 @@ export const headWord = (tree: Tree, id: string): string | null => {
 
 /** Shared-word FLOOR — the reverse of Kinship's cap. How many of the day's tray species
  *  must share a HEAD NOUN with another tray species (two "sparrows", three "terns").
- *  Always ≥ 2, rising to 4 by Sunday, so hard days pack the tray with look-alike names
+ *  Always ≥ 2, rising to 4 on Sunday, so hard days pack the tray with look-alike names
  *  that a bare word-match can't tell apart — you must actually place each species on its
  *  own clade. A soft target: a board whose groups genuinely can't collide is allowed
  *  (its difficulty is carried by the separation band instead). */
 export function sharedWordFloor(tier: number): number {
-  return 2 + Math.round(((tier - 1) / 6) * 2); // 2 (Mon/Tue) … 3 (mid) … 4 (Sat/Sun)
+  // Saturday takes Thursday and Friday's 3, not Sunday's 4 (2026-12-13, user): it played
+  // clearly harder than Sunday, and Sunday is meant to be the week's hardest day.
+  if (tier === 6) return 3;
+  return 2 + Math.round(((tier - 1) / 6) * 2); // 2 (Mon/Tue) … 3 (mid) … 4 (Sun)
 }
 
 // Per-tier window on a board's ACTUAL answer-group separation (median MRCA-rank tier over

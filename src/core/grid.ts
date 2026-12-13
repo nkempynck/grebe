@@ -746,6 +746,11 @@ function boardBranchSpread(
 // window and the weekend sits where Thu-Fri used to. The easy days reach their low window with an
 // OUTGROUP (a group from another order of the same class), which the rider floor now allows on
 // every day; nothing forces one.
+//
+// Saturday went from 4-6 to 3.5-5.5 on 2026-12-13, at the user's request. Play data had the
+// picture-only weekend solved about half as often as weekdays by the same players, with
+// Saturday no easier than Sunday. Closeness only weakly predicts a weekend loss, so this is a
+// nudge; Sunday stays the hardest day.
 const TIER_WINDOW: Array<[number, number]> = [
   [2, 3], // (index 0 unused)
   [2, 3], // Mon
@@ -753,8 +758,8 @@ const TIER_WINDOW: Array<[number, number]> = [
   [3, 4.5], // Wed
   [3, 4.5], // Thu (names only)
   [3, 4.5], // Fri (names only)
-  [4, 6], // Sat (picture only)
-  [4.5, 6], // Sun (picture only): half a step above Saturday, the week's hardest day
+  [3.5, 5.5], // Sat (picture only): half a step gentler since 2026-12-13, see below
+  [4.5, 6], // Sun (picture only): the week's hardest day
 ];
 // Closeness is one currency but it does not buy the same difficulty in every class. Applied
 // per CONTAINER, not per day, since class varies candidate to candidate.
