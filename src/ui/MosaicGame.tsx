@@ -25,6 +25,7 @@ import { DiscussionPanel } from "./DiscussionPanel";
 import { Leaderboard } from "./Leaderboard";
 import { LeaderboardNudge } from "./LeaderboardNudge";
 import { ResultBlock } from "./ResultBlock";
+import { WikiNotes } from "./WikiNotes";
 import { PhotoZoom, usePhotoCredit, usePhotoPager } from "./PhotoZoom";
 import { fetchImageAlternates, fetchWikiImage, type WikiImage } from "../data/wikipedia";
 import type { TaxonNode } from "../core/types";
@@ -272,6 +273,11 @@ export function MosaicGame({ tree, date, onHowItWorks, userId, configured, sandb
               )}
             </span>
           )}
+        </div>
+      )}
+      {done && answer && (
+        <div className="mosaic-notes">
+          <WikiNotes tree={tree} node={answer} mainClades />
         </div>
       )}
       {done && (

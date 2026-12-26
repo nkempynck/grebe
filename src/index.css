@@ -830,23 +830,23 @@ body {
 }
 .result h2 { font-family: var(--font-display); font-weight: 800; margin: 6px 0 2px; font-size: 30px; }
 .result .sci { color: var(--ink-soft); }
-.result .branch { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
-.result .wikirow { display: flex; align-items: flex-start; gap: 18px; margin-top: 18px; }
+.wiki-notes .branch { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin-top: 10px; }
+.wiki-notes .wikirow { display: flex; align-items: flex-start; gap: 18px; margin-top: 18px; }
 /* No square crop. Forcing 104x104 with fit:cover cut the ends off anything that
    isn't square — the same thing the Mosaic pictures were fixed for, and a moth
    with its wingtips gone is exactly the case. The WIDTH is fixed so the text
    column always starts in the same place, the height follows the photograph, and
    the cap stops a tall portrait towering over the summary beside it. */
-.result .wikirow img {
+.wiki-notes .wikirow img {
   width: 104px; height: auto; max-height: 150px; object-fit: contain;
   border-radius: var(--radius); filter: saturate(0.9);
 }
-.result .extract { font-size: 15.5px; color: var(--ink); margin-top: 0; }
-.result a {
+.wiki-notes .extract { font-size: 15.5px; color: var(--ink); margin-top: 0; }
+.wiki-notes a {
   color: var(--brass); font-family: var(--font-mono); font-size: 12px;
   text-decoration: none; border-bottom: 1px solid var(--line);
 }
-.result a:hover { border-color: var(--brass); }
+.wiki-notes a:hover { border-color: var(--brass); }
 
 .empty {
   font-family: var(--font-body); font-style: italic; font-size: 16px;
@@ -2787,6 +2787,12 @@ a.announce-go { text-decoration: none; }
 .mosaic-verdict-credit { margin-top: .35rem; font-size: .72rem; color: var(--ink-faint); }
 .mosaic-verdict-credit a { color: inherit; text-underline-offset: 2px; }
 .mosaic-verdict-credit a:hover { color: var(--game, var(--brass)); }
+/* The answer's ancestry and Wikipedia summary under the caption (WikiNotes, shared with Lineage). */
+/* Read as part of the caption above, so it sits close under it rather than a full column gap away. */
+.mosaic-notes { margin-top: -.6rem; }
+.mosaic-notes .branch { margin-top: 0; }
+.mosaic-notes .wikirow { margin-top: 8px; }
+.mosaic-notes .extract { margin-bottom: 6px; }
 .mosaic-table-wrap { overflow-x: auto; }
 .mosaic-table { border-collapse: collapse; width: 100%; font-size: .8rem; }
 .mosaic-table th, .mosaic-table td { padding: .35rem .5rem; text-align: center; white-space: nowrap; }
