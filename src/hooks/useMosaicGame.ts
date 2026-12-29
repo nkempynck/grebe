@@ -150,6 +150,37 @@ export interface MosaicDev {
 interface DealtBoard {
   answerId: string;
   shot: WikiShot;
+  /** The puzzle date this board was dealt or restored for. See dayBoard. */
+  date: string;
+}
+
+/** The in-memory round, kept only while it belongs to `date`.
+ *
+ *  REGRESSION, 2026-12-29. A player left a finished Mosaic open on a laptop over the rollover.
+ *  `date` is read fresh on every render, but the board and guesses are state and stay the old
+ *  day's until the new board is dealt, so the first render after waking saw yesterday's win
+ *  under today's date and reported it, and the server filed it as today's result for a board
+ *  the player had never seen. The other three games already tie their state to its day
+ *  (hydrationToken in useGridGame/useBranchesGame, hydratedFor in useGame). */
+export function dayBoard<T extends { date: string }>(x: T | null, date: string): T | null {
+  return x && x.date === date ? x : null;
+}
+
+/** Where the round stands. Nothing counts until today's board is in hand: with no board, or a
+ *  board from another day, the round is still "playing", so nothing is reported or saved. */
+export function mosaicStatus(s: {
+  hasBoard: boolean;
+  benchSolved: boolean;
+  /** The day's result read back from the server, already filtered to today. */
+  elsewhere: { won: boolean } | null;
+  anyCorrect: boolean;
+  gaveUp: boolean;
+  guessCount: number;
+  maxGuesses: number;
+}): MosaicStatus {
+  if (!s.hasBoard) return "playing";
+  if (s.benchSolved || s.elsewhere?.won === true || s.anyCorrect) return "won";
+  return s.elsewhere || s.gaveUp || s.guessCount >= s.maxGuesses ? "lost" : "playing";
 }
 
 
@@ -195,14 +226,17 @@ export function useMosaicGame(
   const [benchSolved, setBenchSolved] = useState(false);
   // A finished day read back from the server. Summary only: which species were guessed is not
   // stored, so this locks the RESULT rather than replaying the board.
-  const [elsewhere, setElsewhere] = useState<{ won: boolean; guesses: number } | null>(null);
+  const [elsewhereState, setElsewhere] = useState<{ won: boolean; guesses: number; date: string } | null>(null);
+  const elsewhere = dayBoard(elsewhereState, date);
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [rungOverride, setRungOverride] = useState<number | null>(null);
   // The reveal mechanic, the region scheme and the forced tier are the PLAYER's settings
   // now, not this hook's state, so they survive a reload and a board change.
   const prefs = useMosaicPrefs();
   const { mechanic } = prefs;
-  const [board, setBoard] = useState<DealtBoard | null>(null);
+  const [dealt, setBoard] = useState<DealtBoard | null>(null);
+  // Everything below reads `board`, never `dealt`, so a board from another day is invisible.
+  const board = dayBoard(dealt, date);
   // Bumped to deal again: by the player's own button, and by the bench's. Kept separate from
   // dev.nonce so the site has a way to ask for a new board without a dev setting.
   const [deal, setDeal] = useState(0);
@@ -333,7 +367,7 @@ export function useMosaicGame(
     if (saved && daily) {
       seen.current = new Set(saved.seen);
       recentGroups.current = [...saved.recentGroups];
-      setBoard({ answerId: saved.answerId, shot: saved.shot });
+      setBoard({ answerId: saved.answerId, shot: saved.shot, date });
       // Re-scored here rather than stored: the cells are derived, and a stale copy of them would
       // outlive the rules that produced it.
       setGuesses(
@@ -381,7 +415,7 @@ export function useMosaicGame(
         if (!image?.full) { setMissing(true); return; }
         const shot = await fetchWikiShot(image, MOSAIC_IMAGE_WIDTH);
         if (!live) return;
-        setBoard({ answerId: node.id, shot });
+        setBoard({ answerId: node.id, shot, date });
       })();
       return () => { live = false; };
     }
@@ -413,7 +447,7 @@ export function useMosaicGame(
           if (!live) return;
           seen.current.add(id);
           recentGroups.current = [...recentGroups.current, groupFor(id)].slice(-MOSAIC_GROUP_WINDOW);
-          setBoard({ answerId: id, shot });
+          setBoard({ answerId: id, shot, date });
           return;
         }
       }
@@ -546,10 +580,15 @@ export function useMosaicGame(
     [tree, hereId, browse, remaining, aids.subset, guardReady, cladesAt]
   );
 
-  const won = benchSolved || elsewhere?.won === true || guesses.some((g) => g.correct);
-  const status: MosaicStatus = won
-    ? "won"
-    : elsewhere || gaveUp || guesses.length >= aids.guesses ? "lost" : "playing";
+  const status: MosaicStatus = mosaicStatus({
+    hasBoard: board !== null,
+    benchSolved,
+    elsewhere,
+    anyCorrect: guesses.some((g) => g.correct),
+    gaveUp,
+    guessCount: guesses.length,
+    maxGuesses: aids.guesses,
+  });
   const wrong = guesses.filter((g) => !g.correct).length;
   const rung = rungOverride ?? mosaicRung(wrong, mechanic, aids.guesses);
   // The day's own ladder: as many rungs as it has guesses, resampled onto the same curve.
@@ -579,7 +618,7 @@ export function useMosaicGame(
       // Counted on the device that played it. Claim the day locally WITHOUT counting, or the
       // save below hands this board to catchUpCounts on the next mount as a fresh play.
       markCountedElsewhere("mosaic", date);
-      setElsewhere({ won: row.won, guesses: row.guesses });
+      setElsewhere({ won: row.won, guesses: row.guesses, date });
     });
     return () => { live = false; };
   }, [notYet, dev, daily, userId, board, date, status]);
